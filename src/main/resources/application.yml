@@ -22,3 +22,5 @@ tomato:
     secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-bytes}
     access-ttl: 15m
     refresh-ttl: 7d
+  eval:
+    enabled: ${EVAL_ENABLED:false}
