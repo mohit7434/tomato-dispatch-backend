@@ -1,27 +1,18 @@
-@'
-# Maven / Java
 target/
 *.class
 *.jar
 *.war
 !.mvn/wrapper/maven-wrapper.jar
-
-# IDEs
 .idea/
 *.iml
 .vscode/
 .classpath
 .project
 .settings/
-
-# Env & local secrets
 .env
 .env.local
 *.pem
 *.key
-
-# Logs & OS
 *.log
 .DS_Store
 Thumbs.db
-'@ | Set-Content -Path .gitignore -Encoding ascii
