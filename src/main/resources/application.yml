@@ -9,6 +9,8 @@ spring:
     redis:
       host: localhost
       port: 6379
+  jackson:
+    property-naming-strategy: SNAKE_CASE
 
 server:
   port: 8080

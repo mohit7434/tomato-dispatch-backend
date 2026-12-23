@@ -1,5 +1,6 @@
 package com.tomato.common.error;
 
+import com.tomato.order.IllegalOrderTransitionException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,16 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    public ProblemDetail handleApi(ApiException ex) {
+        return problem(ex.status(), ex.code(), ex.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(IllegalOrderTransitionException.class)
+    public ProblemDetail handleIllegalTransition(IllegalOrderTransitionException ex) {
+        return problem(HttpStatus.CONFLICT, "ILLEGAL_TRANSITION", ex.getMessage(), List.of());
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleBodyValidation(MethodArgumentNotValidException ex) {
@@ -39,6 +51,12 @@ public class GlobalExceptionHandler {
                         "message", cv.getMessage()))
                 .toList();
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleBadParameter(MethodArgumentTypeMismatchException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                "Path or query parameter '" + ex.getName() + "' is invalid", List.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

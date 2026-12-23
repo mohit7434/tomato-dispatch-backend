@@ -1,0 +1,46 @@
+package com.tomato.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public final class OrderDtos {
+
+    private OrderDtos() {
+    }
+
+    public record CreateOrderRequest(
+            @NotNull UUID restaurantId,
+            @NotEmpty @Size(max = 50) List<@Valid Line> items) {
+    }
+
+    public record Line(
+            @NotNull UUID menuItemId,
+            @Min(1) @Max(50) int quantity) {
+    }
+
+    public record OrderView(
+            UUID id,
+            UUID customerId,
+            UUID restaurantId,
+            UUID riderId,
+            String status,
+            String paymentStatus,
+            long totalCents,
+            Instant createdAt,
+            List<ItemView> items) {
+    }
+
+    public record ItemView(String name, long unitPriceCents, int quantity) {
+    }
+
+    public record CreateResult(OrderView order, boolean created) {
+    }
+}
