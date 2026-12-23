@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: tomato-dispatch-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5432/tomato
+    username: tomato
+    password: tomato
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+server:
+  port: 8080
