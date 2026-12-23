@@ -3,6 +3,8 @@ package com.tomato.order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -31,6 +33,11 @@ public class OrderRepository {
 
     public record ItemRow(String name, long unitPriceCents, int quantity) {
     }
+
+    private static final String ORDER_COLUMNS = """
+            SELECT id, customer_id, restaurant_id, rider_id, status, payment_status,
+                   total_cents, created_at
+            FROM orders WHERE id = :id""";
 
     public Optional<MenuItem> findMenuItem(UUID id) {
         return jdbc.sql("SELECT id, restaurant_id, name, price_cents, available FROM menu_items WHERE id = :id")
@@ -102,6 +109,18 @@ public class OrderRepository {
                 .update();
     }
 
+    /** Conditional update: only moves the order if it is still in the expected status. */
+    public int updateStatus(UUID id, String fromStatus, String toStatus, Instant at) {
+        return jdbc.sql("""
+                UPDATE orders SET status = :toStatus, updated_at = :at
+                WHERE id = :id AND status = :fromStatus""")
+                .param("toStatus", toStatus)
+                .param("at", at.atOffset(ZoneOffset.UTC))
+                .param("id", id)
+                .param("fromStatus", fromStatus)
+                .update();
+    }
+
     public Optional<IdemRow> findIdempotency(UUID customerId, String idemKey) {
         return jdbc.sql("""
                 SELECT body_sha256, order_id FROM idempotency_keys
@@ -115,21 +134,12 @@ public class OrderRepository {
     }
 
     public Optional<OrderRow> findOrder(UUID id) {
-        return jdbc.sql("""
-                SELECT id, customer_id, restaurant_id, rider_id, status, payment_status,
-                       total_cents, created_at
-                FROM orders WHERE id = :id""")
-                .param("id", id)
-                .query((rs, rowNum) -> new OrderRow(
-                        rs.getObject("id", UUID.class),
-                        rs.getObject("customer_id", UUID.class),
-                        rs.getObject("restaurant_id", UUID.class),
-                        rs.getObject("rider_id", UUID.class),
-                        rs.getString("status"),
-                        rs.getString("payment_status"),
-                        rs.getLong("total_cents"),
-                        rs.getObject("created_at", OffsetDateTime.class).toInstant()))
-                .optional();
+        return jdbc.sql(ORDER_COLUMNS).param("id", id).query(OrderRepository::mapOrder).optional();
+    }
+
+    /** Locks the order row for the rest of the transaction. */
+    public Optional<OrderRow> lockOrder(UUID id) {
+        return jdbc.sql(ORDER_COLUMNS + " FOR UPDATE").param("id", id).query(OrderRepository::mapOrder).optional();
     }
 
     public List<ItemRow> findItems(UUID orderId) {
@@ -142,5 +152,17 @@ public class OrderRepository {
                         rs.getLong("unit_price_cents"),
                         rs.getInt("quantity")))
                 .list();
+    }
+
+    private static OrderRow mapOrder(ResultSet rs, int rowNum) throws SQLException {
+        return new OrderRow(
+                rs.getObject("id", UUID.class),
+                rs.getObject("customer_id", UUID.class),
+                rs.getObject("restaurant_id", UUID.class),
+                rs.getObject("rider_id", UUID.class),
+                rs.getString("status"),
+                rs.getString("payment_status"),
+                rs.getLong("total_cents"),
+                rs.getObject("created_at", OffsetDateTime.class).toInstant());
     }
 }

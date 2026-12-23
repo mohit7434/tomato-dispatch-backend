@@ -5,6 +5,7 @@ import com.tomato.common.error.ApiException;
 import com.tomato.order.OrderDtos.CreateOrderRequest;
 import com.tomato.order.OrderDtos.CreateResult;
 import com.tomato.order.OrderDtos.OrderView;
+import com.tomato.order.OrderDtos.ReasonBody;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,47 @@ public class OrderController {
     public OrderView get(Authentication auth, @PathVariable UUID id) {
         UUID callerId = UUID.fromString(auth.getName());
         return orders.get(id, callerId, roleOf(auth));
+    }
+
+    @PostMapping("/{id}/accept")
+    public OrderView accept(Authentication auth, @PathVariable UUID id,
+                            @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.ACCEPT, body);
+    }
+
+    @PostMapping("/{id}/reject")
+    public OrderView reject(Authentication auth, @PathVariable UUID id,
+                            @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.REJECT, body);
+    }
+
+    @PostMapping("/{id}/ready")
+    public OrderView ready(Authentication auth, @PathVariable UUID id,
+                           @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.READY, body);
+    }
+
+    @PostMapping("/{id}/pickup")
+    public OrderView pickup(Authentication auth, @PathVariable UUID id,
+                            @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.PICKUP, body);
+    }
+
+    @PostMapping("/{id}/deliver")
+    public OrderView deliver(Authentication auth, @PathVariable UUID id,
+                             @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.DELIVER, body);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderView cancel(Authentication auth, @PathVariable UUID id,
+                            @RequestBody(required = false) @Valid ReasonBody body) {
+        return act(auth, id, OrderAction.CANCEL, body);
+    }
+
+    private OrderView act(Authentication auth, UUID id, OrderAction action, ReasonBody body) {
+        String reason = body == null ? null : body.reason();
+        return orders.act(id, UUID.fromString(auth.getName()), roleOf(auth), action, reason);
     }
 
     private static Role roleOf(Authentication auth) {

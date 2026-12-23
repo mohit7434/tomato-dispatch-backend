@@ -13,6 +13,7 @@ import com.tomato.order.OrderRepository.IdemRow;
 import com.tomato.order.OrderRepository.ItemRow;
 import com.tomato.order.OrderRepository.MenuItem;
 import com.tomato.order.OrderRepository.OrderRow;
+import com.tomato.restaurant.Restaurant;
 import com.tomato.restaurant.RestaurantService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -76,13 +77,51 @@ public class OrderService {
         return load(order);
     }
 
+    /** Applies one action in a single transaction: lock, check, conditional update, audit. */
+    public OrderView act(UUID orderId, UUID callerId, Role role, OrderAction action, String reason) {
+        if (!action.permits(role)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Your role cannot perform this action");
+        }
+        return tx.execute(status -> applyAction(orderId, callerId, role, action, reason));
+    }
+
+    private OrderView applyAction(UUID orderId, UUID callerId, Role role, OrderAction action, String reason) {
+        OrderRow row = orders.lockOrder(orderId).orElseThrow(OrderService::notFound);
+        if (!isOwner(row, callerId, role, action)) {
+            throw notFound();
+        }
+        if (action.requiresPayment() && !"PAID".equals(row.paymentStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_REQUIRED",
+                    "Order must be paid before it can be accepted");
+        }
+
+        OrderStatus from = OrderStatus.valueOf(row.status());
+        OrderStatus to = action.target();
+        if (!action.sources().contains(from)) {
+            throw new IllegalOrderTransitionException(from, to);
+        }
+        OrderStateMachine.requireTransition(from, to);
+
+        Instant now = Instant.now();
+        if (orders.updateStatus(orderId, from.name(), to.name(), now) != 1) {
+            throw new IllegalOrderTransitionException(from, to);
+        }
+        orders.insertAudit(orderId, from.name(), to.name(), action.auditAction(),
+                callerId, role.name(), reason, now);
+
+        return load(orders.findOrder(orderId).orElseThrow());
+    }
+
     private CreateResult placeNew(UUID customerId, String idemKey, String hash, CreateOrderRequest req) {
         CustomerAddress address = addresses.findByCustomerId(customerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "NO_DELIVERY_ADDRESS",
                         "Customer has no delivery address"));
-        restaurants.findById(req.restaurantId())
+        Restaurant restaurant = restaurants.findById(req.restaurantId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESTAURANT_NOT_FOUND",
                         "Restaurant not found"));
+        if (!restaurant.open()) {
+            throw new ApiException(HttpStatus.CONFLICT, "RESTAURANT_CLOSED", "Restaurant is closed");
+        }
 
         // Prices come from the menu, never from the request.
         List<PricedLine> priced = new ArrayList<>();
@@ -137,6 +176,14 @@ public class OrderService {
             case CUSTOMER -> callerId.equals(o.customerId());
             case RESTAURANT -> callerId.equals(o.restaurantId());
             case RIDER -> callerId.equals(o.riderId());
+        };
+    }
+
+    private static boolean isOwner(OrderRow o, UUID callerId, Role role, OrderAction action) {
+        return switch (action) {
+            case ACCEPT, READY, REJECT -> callerId.equals(o.restaurantId());
+            case PICKUP, DELIVER -> callerId.equals(o.riderId());
+            case CANCEL -> role == Role.ADMIN || callerId.equals(o.customerId());
         };
     }
 

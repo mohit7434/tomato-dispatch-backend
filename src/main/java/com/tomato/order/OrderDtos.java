@@ -26,6 +26,10 @@ public final class OrderDtos {
             @Min(1) @Max(50) int quantity) {
     }
 
+    /** Optional body for action endpoints. */
+    public record ReasonBody(@Size(max = 280) String reason) {
+    }
+
     public record OrderView(
             UUID id,
             UUID customerId,
