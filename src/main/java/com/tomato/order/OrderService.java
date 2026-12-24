@@ -13,6 +13,7 @@ import com.tomato.order.OrderRepository.IdemRow;
 import com.tomato.order.OrderRepository.ItemRow;
 import com.tomato.order.OrderRepository.MenuItem;
 import com.tomato.order.OrderRepository.OrderRow;
+import com.tomato.payment.RefundService;
 import com.tomato.restaurant.Restaurant;
 import com.tomato.restaurant.RestaurantService;
 import org.springframework.dao.DuplicateKeyException;
@@ -38,13 +39,15 @@ public class OrderService {
     private final RestaurantService restaurants;
     private final CustomerAddressService addresses;
     private final TransactionTemplate tx;
+    private final RefundService refunds;
 
     public OrderService(OrderRepository orders, RestaurantService restaurants,
-                        CustomerAddressService addresses, TransactionTemplate tx) {
+                        CustomerAddressService addresses, TransactionTemplate tx, RefundService refunds) {
         this.orders = orders;
         this.restaurants = restaurants;
         this.addresses = addresses;
         this.tx = tx;
+        this.refunds = refunds;
     }
 
     /** Creates an order once per Idempotency-Key. A retry with the same body returns the same order. */
@@ -98,6 +101,10 @@ public class OrderService {
         OrderStatus from = OrderStatus.valueOf(row.status());
         OrderStatus to = action.target();
         if (!action.sources().contains(from)) {
+            if (action == OrderAction.REJECT) {
+                throw new ApiException(HttpStatus.CONFLICT, "ILLEGAL_TRANSITION",
+                        "Cannot reject order in status " + from);
+            }
             throw new IllegalOrderTransitionException(from, to);
         }
         OrderStateMachine.requireTransition(from, to);
@@ -108,6 +115,12 @@ public class OrderService {
         }
         orders.insertAudit(orderId, from.name(), to.name(), action.auditAction(),
                 callerId, role.name(), reason, now);
+
+        // A cancelled or rejected order gives back any money already taken, in the same transaction.
+        if (to == OrderStatus.CANCELLED) {
+            String why = action == OrderAction.REJECT ? "Rejected by restaurant" : "Cancelled by " + role.name();
+            refunds.onOrderCancelled(orderId, why, now);
+        }
 
         return load(orders.findOrder(orderId).orElseThrow());
     }

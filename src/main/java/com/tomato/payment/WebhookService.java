@@ -78,7 +78,9 @@ public class WebhookService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found"));
 
         if (payments.insertEventIfNew(event.id(), event.type(), orderId, amount, now) == 0) {
-            return new WebhookResult("duplicate_event", null);
+            // Replay of an event we already processed: rejected, and nothing changes.
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_EVENT",
+                    "This webhook event was already processed");
         }
         if (amount != order.totalCents()) {
             // Throwing rolls back the event row too, so a corrected event can still be processed.
@@ -90,7 +92,14 @@ public class WebhookService {
         UUID paymentId;
         String result;
 
-        if (!"PENDING".equals(order.paymentStatus())) {
+        if ("CANCELLED".equals(orderStatus)) {
+            // Money arrived after the order was cancelled: it must go back.
+            paymentId = settleOrInsert(orderId, amount, PaymentStatus.REFUND_PENDING, event.id(),
+                    "Payment received for a cancelled order", now);
+            orders.insertAudit(orderId, orderStatus, orderStatus, "PAYMENT_AFTER_CANCEL_REFUND_PENDING",
+                    null, "SYSTEM", null, now);
+            result = "refund_pending_order_cancelled";
+        } else if (!"PENDING".equals(order.paymentStatus())) {
             // Already paid: this is a second charge. Keep the first, queue this one for refund.
             paymentId = UUID.randomUUID();
             payments.insert(paymentId, orderId, amount, null, PaymentStatus.REFUND_PENDING,
@@ -98,22 +107,14 @@ public class WebhookService {
             orders.insertAudit(orderId, orderStatus, orderStatus, "PAYMENT_DUPLICATE_REFUND_PENDING",
                     null, "SYSTEM", null, now);
             result = "duplicate_payment_refund_pending";
-        } else if ("CANCELLED".equals(orderStatus)) {
-            // Money arrived after the order was cancelled: it must go back.
-            paymentId = settleOrInsert(orderId, amount, PaymentStatus.REFUND_PENDING, event.id(),
-                    "Payment received for a cancelled order", now);
-            payments.setOrderPaymentStatus(orderId, "REFUND_PENDING", now);
-            orders.insertAudit(orderId, orderStatus, orderStatus, "PAYMENT_AFTER_CANCEL_REFUND_PENDING",
-                    null, "SYSTEM", null, now);
-            result = "refund_pending_order_cancelled";
         } else {
             paymentId = settleOrInsert(orderId, amount, PaymentStatus.SUCCESS, event.id(), null, now);
-            payments.setOrderPaymentStatus(orderId, "PAID", now);
             orders.insertAudit(orderId, orderStatus, orderStatus, "PAYMENT_SUCCEEDED",
                     null, "SYSTEM", null, now);
             result = "processed";
         }
 
+        payments.recomputeOrderPaymentStatus(orderId, now);
         payments.linkEvent(event.id(), paymentId);
         return new WebhookResult(result, paymentId);
     }
@@ -121,7 +122,7 @@ public class WebhookService {
     /** Settles the open attempt if one exists, otherwise records a new payment row. */
     private UUID settleOrInsert(UUID orderId, long amount, PaymentStatus status, String eventId,
                                 String note, Instant now) {
-        return payments.lockPending(orderId)
+        return payments.lockByOrderAndStatus(orderId, PaymentStatus.PENDING).stream().findFirst()
                 .map(pending -> {
                     String txn = pending.transactionId() != null ? pending.transactionId() : eventId;
                     payments.settle(pending.id(), status, txn, note, now);

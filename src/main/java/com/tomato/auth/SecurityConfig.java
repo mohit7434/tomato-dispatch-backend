@@ -1,7 +1,7 @@
 package com.tomato.auth;
 
 import jakarta.servlet.DispatcherType;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,10 +20,12 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import javax.crypto.spec.SecretKeySpec;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -33,12 +35,24 @@ import java.util.UUID;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    private static final String PROBLEM_JSON = "application/problem+json";
-
+    /**
+     * Security errors are handed to Spring MVC's exception resolver, so GlobalExceptionHandler
+     * renders them exactly like every other error (same title style, instance, code and errors).
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   @Value("${tomato.eval.enabled:false}") boolean evalEnabled)
+                                                   @Value("${tomato.eval.enabled:false}") boolean evalEnabled,
+                                                   @Qualifier("handlerExceptionResolver")
+                                                   HandlerExceptionResolver resolver)
             throws Exception {
+        AuthenticationEntryPoint entryPoint = (request, response, e) -> {
+            // RFC 6750: tell the client which scheme to use.
+            response.setHeader("WWW-Authenticate", "Bearer");
+            resolver.resolveException(request, response, null, e);
+        };
+        AccessDeniedHandler deniedHandler = (request, response, e) ->
+                resolver.resolveException(request, response, null, e);
+
         http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -55,6 +69,8 @@ public class SecurityConfig {
                 // Eval hook: unauthenticated only while EVAL_ENABLED=true; otherwise falls to denyAll below.
                 if (evalEnabled) {
                     auth.requestMatchers("/api/eval/**").permitAll();
+                    // Mock gateway simulator: customer (own payment) or admin; service enforces the split.
+                    auth.requestMatchers(HttpMethod.POST, "/api/payments/*/simulate").hasAnyRole("CUSTOMER", "ADMIN");
                 }
 
                 auth
@@ -77,6 +93,12 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/riders/offers/*/accept", "/api/riders/offers/*/decline")
                         .hasRole("RIDER")
 
+                    // Payments
+                    .requestMatchers(HttpMethod.POST, "/api/payments/*/initiate").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.POST, "/api/payments/*/refund").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/payments/*", "/api/payments/*/status",
+                            "/api/payments/order/*").hasAnyRole("CUSTOMER", "RESTAURANT", "ADMIN")
+
                     // Support (service scopes data to the caller)
                     .requestMatchers(HttpMethod.POST, "/api/support/ask").authenticated()
 
@@ -84,15 +106,11 @@ public class SecurityConfig {
             })
             .oauth2ResourceServer(oauth -> oauth
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
-                .authenticationEntryPoint((request, response, e) ->
-                        writeProblem(response, 401, "UNAUTHORIZED", "Authentication required"))
-                .accessDeniedHandler((request, response, e) ->
-                        writeProblem(response, 403, "FORBIDDEN", "Access denied")))
+                .authenticationEntryPoint(entryPoint)
+                .accessDeniedHandler(deniedHandler))
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, e) ->
-                        writeProblem(response, 401, "UNAUTHORIZED", "Authentication required"))
-                .accessDeniedHandler((request, response, e) ->
-                        writeProblem(response, 403, "FORBIDDEN", "Access denied")));
+                .authenticationEntryPoint(entryPoint)
+                .accessDeniedHandler(deniedHandler));
         return http.build();
     }
 
@@ -138,15 +156,5 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(jwt ->
                 List.<GrantedAuthority>of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
         return converter;
-    }
-
-    private static void writeProblem(HttpServletResponse response, int status, String code, String detail)
-            throws IOException {
-        response.setStatus(status);
-        response.setContentType(PROBLEM_JSON);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"" + detail
-                + "\",\"status\":" + status + ",\"detail\":\"" + detail
-                + "\",\"code\":\"" + code + "\",\"errors\":[]}");
     }
 }
