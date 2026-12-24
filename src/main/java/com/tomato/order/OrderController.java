@@ -6,6 +6,7 @@ import com.tomato.order.OrderDtos.CreateOrderRequest;
 import com.tomato.order.OrderDtos.CreateResult;
 import com.tomato.order.OrderDtos.OrderView;
 import com.tomato.order.OrderDtos.ReasonBody;
+import com.tomato.order.OrderDtos.StatusRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +47,13 @@ public class OrderController {
     public OrderView get(Authentication auth, @PathVariable UUID id) {
         UUID callerId = UUID.fromString(auth.getName());
         return orders.get(id, callerId, roleOf(auth));
+    }
+
+    /** PDF contract route. Body: {"status": "ACCEPTED", "reason": "optional"}. */
+    @PostMapping("/{id}/status")
+    public OrderView changeStatus(Authentication auth, @PathVariable UUID id,
+                                  @Valid @RequestBody StatusRequest body) {
+        return orders.changeStatus(id, UUID.fromString(auth.getName()), roleOf(auth), body.status(), body.reason());
     }
 
     @PostMapping("/{id}/accept")

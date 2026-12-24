@@ -26,6 +26,9 @@ tomato:
     refresh-ttl: 7d
   eval:
     enabled: ${EVAL_ENABLED:false}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   payments:
     webhook:
       secret: ${WEBHOOK_SECRET:whsec_aiopen_r2_test}

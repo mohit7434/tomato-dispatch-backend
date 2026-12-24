@@ -80,12 +80,33 @@ public class OrderService {
         return load(order);
     }
 
+    /**
+     * POST /api/orders/{id}/status: turns a target status into the matching action, so it follows
+     * exactly the same role, ownership, payment and transition rules as the per-action routes.
+     * 400 = a status no one can move an order to, 403 = wrong role for that status,
+     * 404 = not your order, 409 = the order's current state doesn't allow it.
+     */
+    public OrderView changeStatus(UUID orderId, UUID callerId, Role role, OrderStatus target, String reason) {
+        OrderAction action = switch (target) {
+            case ACCEPTED -> OrderAction.ACCEPT;
+            case READY -> OrderAction.READY;
+            case PICKED_UP -> OrderAction.PICKUP;
+            case DELIVERED -> OrderAction.DELIVER;
+            case CANCELLED -> role == Role.RESTAURANT ? OrderAction.REJECT : OrderAction.CANCEL;
+            case PLACED -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TARGET_STATUS",
+                    "An order cannot be moved to PLACED");
+        };
+        return act(orderId, callerId, role, action, reason);
+    }
+
     /** Applies one action in a single transaction: lock, check, conditional update, audit. */
     public OrderView act(UUID orderId, UUID callerId, Role role, OrderAction action, String reason) {
         if (!action.permits(role)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Your role cannot perform this action");
         }
-        return tx.execute(status -> applyAction(orderId, callerId, role, action, reason));
+        // A reason only means something for cancellations and rejections; elsewhere it is ignored.
+        String kept = (action == OrderAction.CANCEL || action == OrderAction.REJECT) ? reason : null;
+        return tx.execute(status -> applyAction(orderId, callerId, role, action, kept));
     }
 
     private OrderView applyAction(UUID orderId, UUID callerId, Role role, OrderAction action, String reason) {

@@ -25,6 +25,16 @@ public class RiderService {
                 .update();
     }
 
+    /** Admin-created rider: OFFLINE until their first location ping brings them online. */
+    public void createOffline(UUID id, int capacity) {
+        jdbc.sql("""
+                INSERT INTO riders (id, status, capacity, active)
+                VALUES (:id, 'OFFLINE', :capacity, 0)""")
+                .param("id", id)
+                .param("capacity", capacity)
+                .update();
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)

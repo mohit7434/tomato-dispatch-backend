@@ -60,6 +60,19 @@ public class PaymentRepository {
         return jdbc.sql(COLUMNS + " WHERE id = :id").param("id", id).query(PaymentRepository::map).optional();
     }
 
+    /** Newest first. status may be null for all payments. */
+    public List<PaymentRow> listByStatus(String status, int limit, int offset) {
+        return jdbc.sql(COLUMNS + """
+                 WHERE (CAST(:status AS TEXT) IS NULL OR status = :status)
+                ORDER BY created_at DESC, id
+                LIMIT :limit OFFSET :offset""")
+                .param("status", status)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(PaymentRepository::map)
+                .list();
+    }
+
     public List<PaymentRow> listByOrder(UUID orderId) {
         return jdbc.sql(COLUMNS + " WHERE order_id = :orderId ORDER BY created_at, id")
                 .param("orderId", orderId)

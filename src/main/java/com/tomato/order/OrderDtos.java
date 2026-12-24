@@ -26,6 +26,12 @@ public final class OrderDtos {
             @Min(1) @Max(50) int quantity) {
     }
 
+    /** Body for POST /api/orders/{id}/status. reason is kept only for cancellations and rejections. */
+    public record StatusRequest(
+            @NotNull OrderStatus status,
+            @Size(max = 280) String reason) {
+    }
+
     /** Optional body for action endpoints. */
     public record ReasonBody(@Size(max = 280) String reason) {
     }
@@ -37,7 +43,8 @@ public final class OrderDtos {
             UUID riderId,
             String status,
             String paymentStatus,
-            long totalCents,
+            /** Order total in paise. A payment webhook's amount must equal this number. */
+            long total,
             Instant createdAt,
             List<ItemView> items) {
     }

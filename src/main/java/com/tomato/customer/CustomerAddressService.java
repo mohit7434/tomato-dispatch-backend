@@ -26,6 +26,21 @@ public class CustomerAddressService {
                 .update();
     }
 
+    /** Self-registered customer: profile and the single delivery address together. */
+    public void createProfile(UUID customerId, String name, String phone,
+                              String addressText, double lat, double lng) {
+        jdbc.sql("""
+                INSERT INTO customers (id, name, phone, address_text, lat, lng)
+                VALUES (:id, :name, :phone, :addressText, :lat, :lng)""")
+                .param("id", customerId)
+                .param("name", name)
+                .param("phone", phone)
+                .param("addressText", addressText)
+                .param("lat", lat)
+                .param("lng", lng)
+                .update();
+    }
+
     public Optional<CustomerAddress> findByCustomerId(UUID customerId) {
         return jdbc.sql("SELECT id, address_text, lat, lng FROM customers WHERE id = :id")
                 .param("id", customerId)

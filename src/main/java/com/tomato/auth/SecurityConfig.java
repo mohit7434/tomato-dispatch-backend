@@ -87,6 +87,9 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/orders/*/cancel", "/api/orders/*/track-token")
                         .hasAnyRole("CUSTOMER", "ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/orders/*/track").authenticated()
+                    // Any role may call /status; the service maps the target status to a role-checked action.
+                    .requestMatchers(HttpMethod.POST, "/api/orders/*/status")
+                        .hasAnyRole("CUSTOMER", "RESTAURANT", "RIDER", "ADMIN")
 
                     // Riders
                     .requestMatchers(HttpMethod.PUT, "/api/riders/*/location").hasRole("RIDER")

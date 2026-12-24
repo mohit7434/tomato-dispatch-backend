@@ -142,6 +142,22 @@ public class OrderRepository {
         return jdbc.sql(ORDER_COLUMNS + " FOR UPDATE").param("id", id).query(OrderRepository::mapOrder).optional();
     }
 
+    /** Newest first. status may be null for all orders. */
+    public List<OrderRow> listOrders(String status, int limit, int offset) {
+        return jdbc.sql("""
+                SELECT id, customer_id, restaurant_id, rider_id, status, payment_status,
+                       total_cents, created_at
+                FROM orders
+                WHERE (CAST(:status AS TEXT) IS NULL OR status = :status)
+                ORDER BY created_at DESC, id
+                LIMIT :limit OFFSET :offset""")
+                .param("status", status)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(OrderRepository::mapOrder)
+                .list();
+    }
+
     public List<ItemRow> findItems(UUID orderId) {
         return jdbc.sql("""
                 SELECT item_name, unit_price_cents, quantity FROM order_items
