@@ -44,12 +44,13 @@ public class AdminController {
         return admin.createRider(request);
     }
 
-    /** Find orders to act on, e.g. ?status=READY. */
+    /** Find orders to act on, e.g. ?status=READY, or ?unassigned=true for READY orders no rider has taken yet. */
     @GetMapping("/orders")
     public Page<OrderSummary> orders(@RequestParam(required = false) OrderStatus status,
+                                     @RequestParam(defaultValue = "false") boolean unassigned,
                                      @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
                                      @RequestParam(defaultValue = "0") @Min(0) int offset) {
-        return admin.listOrders(status, limit, offset);
+        return admin.listOrders(status, unassigned, limit, offset);
     }
 
     /** Find payments to act on, e.g. ?status=REFUND_PENDING. */

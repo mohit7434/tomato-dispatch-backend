@@ -142,16 +142,18 @@ public class OrderRepository {
         return jdbc.sql(ORDER_COLUMNS + " FOR UPDATE").param("id", id).query(OrderRepository::mapOrder).optional();
     }
 
-    /** Newest first. status may be null for all orders. */
-    public List<OrderRow> listOrders(String status, int limit, int offset) {
+    /** Newest first. status may be null for all orders. unassigned = READY with no rider yet. */
+    public List<OrderRow> listOrders(String status, boolean unassigned, int limit, int offset) {
         return jdbc.sql("""
                 SELECT id, customer_id, restaurant_id, rider_id, status, payment_status,
                        total_cents, created_at
                 FROM orders
                 WHERE (CAST(:status AS TEXT) IS NULL OR status = :status)
+                  AND (NOT :unassigned OR (status = 'READY' AND rider_id IS NULL))
                 ORDER BY created_at DESC, id
                 LIMIT :limit OFFSET :offset""")
                 .param("status", status)
+                .param("unassigned", unassigned)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query(OrderRepository::mapOrder)
@@ -209,6 +211,22 @@ public class OrderRepository {
                 .param("grace", graceSeconds)
                 .param("limit", limit)
                 .query(UUID.class)
+                .list();
+    }
+
+    public record Assignment(UUID riderId, UUID orderId) {
+    }
+
+    /** Every delivery in progress, for rebuilding the Redis rider:{id}:orders sets. */
+    public List<Assignment> listActiveAssignments(int limit) {
+        return jdbc.sql("""
+                SELECT rider_id, id FROM orders
+                WHERE rider_id IS NOT NULL AND status IN ('READY', 'PICKED_UP')
+                LIMIT :limit""")
+                .param("limit", limit)
+                .query((rs, rowNum) -> new Assignment(
+                        rs.getObject("rider_id", UUID.class),
+                        rs.getObject("id", UUID.class)))
                 .list();
     }
 

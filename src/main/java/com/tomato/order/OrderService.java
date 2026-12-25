@@ -13,6 +13,7 @@ import com.tomato.order.OrderRepository.IdemRow;
 import com.tomato.order.OrderRepository.ItemRow;
 import com.tomato.order.OrderRepository.MenuItem;
 import com.tomato.order.OrderRepository.OrderRow;
+import com.tomato.dispatch.AssignmentService;
 import com.tomato.dispatch.DispatchQueue;
 import com.tomato.payment.RefundService;
 import com.tomato.restaurant.Restaurant;
@@ -42,16 +43,18 @@ public class OrderService {
     private final TransactionTemplate tx;
     private final RefundService refunds;
     private final DispatchQueue dispatchQueue;
+    private final AssignmentService assignments;
 
     public OrderService(OrderRepository orders, RestaurantService restaurants,
                         CustomerAddressService addresses, TransactionTemplate tx, RefundService refunds,
-                        DispatchQueue dispatchQueue) {
+                        DispatchQueue dispatchQueue, AssignmentService assignments) {
         this.orders = orders;
         this.restaurants = restaurants;
         this.addresses = addresses;
         this.tx = tx;
         this.refunds = refunds;
         this.dispatchQueue = dispatchQueue;
+        this.assignments = assignments;
     }
 
     /** Creates an order once per Idempotency-Key. A retry with the same body returns the same order. */
@@ -150,6 +153,11 @@ public class OrderService {
         if (to == OrderStatus.CANCELLED) {
             String why = action == OrderAction.REJECT ? "Rejected by restaurant" : "Cancelled by " + role.name();
             refunds.onOrderCancelled(orderId, why, now);
+        }
+
+        // The order is finished: expire open offers and give the rider's slot back, same transaction.
+        if (to == OrderStatus.DELIVERED || to == OrderStatus.CANCELLED) {
+            assignments.onOrderClosed(orderId, row.riderId());
         }
 
         return load(orders.findOrder(orderId).orElseThrow());

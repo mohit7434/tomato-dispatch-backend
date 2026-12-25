@@ -94,6 +94,13 @@ public class RiderService {
                 .update() == 1;
     }
 
+    /** Gives one delivery slot back. Never below zero (also guarded by CHECK active >= 0). */
+    public boolean releaseSlot(UUID id) {
+        return jdbc.sql("UPDATE riders SET active = active - 1 WHERE id = :id AND active > 0")
+                .param("id", id)
+                .update() == 1;
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)

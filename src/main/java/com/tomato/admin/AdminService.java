@@ -61,8 +61,8 @@ public class AdminService {
         return new RiderCreated(user.id(), user.email(), req.capacity(), "OFFLINE");
     }
 
-    public Page<OrderSummary> listOrders(OrderStatus status, int limit, int offset) {
-        var rows = orders.listOrders(status == null ? null : status.name(), limit, offset).stream()
+    public Page<OrderSummary> listOrders(OrderStatus status, boolean unassigned, int limit, int offset) {
+        var rows = orders.listOrders(status == null ? null : status.name(), unassigned, limit, offset).stream()
                 .map(o -> new OrderSummary(o.id(), o.customerId(), o.restaurantId(), o.riderId(),
                         o.status(), o.paymentStatus(), o.totalCents(), o.createdAt()))
                 .toList();

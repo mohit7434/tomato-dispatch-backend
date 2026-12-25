@@ -169,6 +169,12 @@ public class DispatchSweepers {
                 requeued++;
             }
 
+            // Redis may have restarted: make sure every in-progress delivery is in its rider's set.
+            // (Adds only; finished orders are removed when they finish.)
+            for (OrderRepository.Assignment a : orders.listActiveAssignments(10_000)) {
+                redis.opsForSet().add(RedisKeys.riderOrders(a.riderId()), a.orderId().toString());
+            }
+
             if (expired > 0 || requeued > 0) {
                 log.info("Reconciler expired {} overdue offer(s) and re-queued {} stuck order(s)", expired, requeued);
             }

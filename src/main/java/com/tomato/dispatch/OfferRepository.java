@@ -157,6 +157,14 @@ public class OfferRepository {
                 .update() == 1;
     }
 
+    /** Expires every open offer of an order (order row must be locked). Returns their ids. */
+    public List<UUID> expireAllPendingForOrder(UUID orderId) {
+        return jdbc.sql("UPDATE offers SET status = 'EXPIRED' WHERE order_id = :orderId AND status = 'PENDING' RETURNING id")
+                .param("orderId", orderId)
+                .query(UUID.class)
+                .list();
+    }
+
     /** Locks one offer row. Call only after the order row is locked. */
     public Optional<String> lockStatus(UUID offerId) {
         return jdbc.sql("SELECT status FROM offers WHERE id = :id FOR UPDATE")
