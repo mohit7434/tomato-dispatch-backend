@@ -96,6 +96,10 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/riders/offers/*/accept", "/api/riders/offers/*/decline")
                         .hasRole("RIDER")
 
+                    // Customer self-service (id comes from the JWT, never the URL)
+                    .requestMatchers(HttpMethod.GET, "/api/customers/me", "/api/customers/me/orders").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.PUT, "/api/customers/me").hasRole("CUSTOMER")
+
                     // Payments
                     .requestMatchers(HttpMethod.POST, "/api/payments/*/initiate").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.POST, "/api/payments/*/refund").hasRole("ADMIN")

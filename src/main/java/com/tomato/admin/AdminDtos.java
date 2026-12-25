@@ -48,7 +48,7 @@ public final class AdminDtos {
     }
 
     public record PaymentSummary(
-            UUID id, UUID orderId, long amountCents, String currency, String paymentMethod,
+            UUID id, UUID orderId, long amount, String currency, String paymentMethod,
             String status, String transactionId, String note, Instant createdAt, Instant updatedAt) {
     }
 

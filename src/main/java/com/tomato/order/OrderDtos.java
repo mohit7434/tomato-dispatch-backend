@@ -49,7 +49,8 @@ public final class OrderDtos {
             List<ItemView> items) {
     }
 
-    public record ItemView(String name, long unitPriceCents, int quantity) {
+    /** unit_price is in paise, like total. */
+    public record ItemView(String name, long unitPrice, int quantity) {
     }
 
     public record CreateResult(OrderView order, boolean created) {

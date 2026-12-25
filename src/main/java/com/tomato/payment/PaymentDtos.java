@@ -36,7 +36,8 @@ public final class PaymentDtos {
     public record PaymentView(
             UUID id,
             UUID orderId,
-            long amountCents,
+            /** In paise, the same unit as the order total. */
+            long amount,
             String currency,
             String paymentMethod,
             String status,
