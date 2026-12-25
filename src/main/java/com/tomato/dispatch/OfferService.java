@@ -12,6 +12,7 @@ import com.tomato.order.OrderService;
 import com.tomato.rider.RedisKeys;
 import com.tomato.rider.Rider;
 import com.tomato.rider.RiderService;
+import com.tomato.tracking.TrackingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -45,10 +46,11 @@ public class OfferService {
     private final StringRedisTemplate redis;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final TrackingService tracking;
 
     public OfferService(OfferRepository offers, OrderRepository orders, OrderService orderService,
                         RiderService riders, DispatchQueue queue, StringRedisTemplate redis,
-                        TransactionTemplate tx, Clock clock) {
+                        TransactionTemplate tx, Clock clock, TrackingService tracking) {
         this.offers = offers;
         this.orders = orders;
         this.orderService = orderService;
@@ -57,6 +59,7 @@ public class OfferService {
         this.redis = redis;
         this.tx = tx;
         this.clock = clock;
+        this.tracking = tracking;
     }
 
     public List<ActiveOffer> activeOffers(UUID riderId) {
@@ -148,6 +151,8 @@ public class OfferService {
 
     /** Redis bookkeeping after commit. Postgres already holds the truth if any of this fails. */
     private void afterAccept(UUID riderId, UUID offerId, UUID orderId) {
+        // Live tracking: the customer now sees their rider and an ETA.
+        tracking.publishStatus(orderId);
         try {
             removeTimer(offerId);
             redis.opsForSet().add(RedisKeys.riderOrders(riderId), orderId.toString());

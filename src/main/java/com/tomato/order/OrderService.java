@@ -17,6 +17,7 @@ import com.tomato.dispatch.AssignmentService;
 import com.tomato.dispatch.DispatchQueue;
 import com.tomato.payment.RefundService;
 import com.tomato.restaurant.Restaurant;
+import com.tomato.tracking.TrackingService;
 import com.tomato.restaurant.RestaurantService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -44,10 +45,11 @@ public class OrderService {
     private final RefundService refunds;
     private final DispatchQueue dispatchQueue;
     private final AssignmentService assignments;
+    private final TrackingService tracking;
 
     public OrderService(OrderRepository orders, RestaurantService restaurants,
                         CustomerAddressService addresses, TransactionTemplate tx, RefundService refunds,
-                        DispatchQueue dispatchQueue, AssignmentService assignments) {
+                        DispatchQueue dispatchQueue, AssignmentService assignments, TrackingService tracking) {
         this.orders = orders;
         this.restaurants = restaurants;
         this.addresses = addresses;
@@ -55,6 +57,7 @@ public class OrderService {
         this.refunds = refunds;
         this.dispatchQueue = dispatchQueue;
         this.assignments = assignments;
+        this.tracking = tracking;
     }
 
     /** Creates an order once per Idempotency-Key. A retry with the same body returns the same order. */
@@ -159,6 +162,9 @@ public class OrderService {
         if (to == OrderStatus.DELIVERED || to == OrderStatus.CANCELLED) {
             assignments.onOrderClosed(orderId, row.riderId());
         }
+
+        // Live tracking: tell subscribers about the new status once this commits.
+        tracking.publishStatusAfterCommit(orderId);
 
         return load(orders.findOrder(orderId).orElseThrow());
     }

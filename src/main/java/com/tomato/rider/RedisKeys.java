@@ -34,6 +34,14 @@ public final class RedisKeys {
         return "rider:" + riderId + ":orders";
     }
 
+    /** Pub/sub channel carrying one order's tracking events. */
+    public static String trackingChannel(UUID orderId) {
+        return "tracking:order:" + orderId;
+    }
+
+    /** Pattern each app instance subscribes to, to receive every order's tracking events. */
+    public static final String TRACKING_PATTERN = "tracking:order:*";
+
     /** Last known position, kept after the rider leaves riders:geo, so tracking can still show it. */
     public static String riderLastPos(UUID riderId) {
         return "rider:" + riderId + ":last_pos";

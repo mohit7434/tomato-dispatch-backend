@@ -1,5 +1,6 @@
 package com.tomato.rider;
 
+import com.tomato.tracking.TrackingService;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.core.RedisCallback;
@@ -25,11 +26,14 @@ public class RiderLocationService {
     private final StringRedisTemplate redis;
     private final RiderService riders;
     private final Clock clock;
+    private final TrackingService tracking;
 
-    public RiderLocationService(StringRedisTemplate redis, RiderService riders, Clock clock) {
+    public RiderLocationService(StringRedisTemplate redis, RiderService riders, Clock clock,
+                                TrackingService tracking) {
         this.redis = redis;
         this.riders = riders;
         this.clock = clock;
+        this.tracking = tracking;
     }
 
     public void recordPing(UUID riderId, double lat, double lng) {
@@ -49,6 +53,9 @@ public class RiderLocationService {
         // Bring an OFFLINE rider online. Runs every ping on purpose: if an offline sweep raced with
         // this ping, the next ping heals it. It never touches an online rider's row.
         riders.markOnlineIfOffline(riderId);
+
+        // Live tracking: customers of the orders this rider carries see them move.
+        tracking.publishLocation(riderId, lat, lng, nowMs);
     }
 
     private static byte[] bytes(String s) {
