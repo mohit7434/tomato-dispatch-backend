@@ -194,6 +194,43 @@ public class OrderRepository {
                 .list();
     }
 
+    /** Sets the rider only if the order is still READY and unassigned. */
+    public boolean assignRider(UUID orderId, UUID riderId, Instant at) {
+        return jdbc.sql("""
+                UPDATE orders SET rider_id = :riderId, updated_at = :at
+                WHERE id = :id AND status = 'READY' AND rider_id IS NULL""")
+                .param("riderId", riderId)
+                .param("at", at.atOffset(ZoneOffset.UTC))
+                .param("id", orderId)
+                .update() == 1;
+    }
+
+    public record RiderDelivery(UUID orderId, String status, UUID restaurantId, String restaurantName,
+                                double pickupLat, double pickupLng, double dropLat, double dropLng,
+                                Instant createdAt) {
+    }
+
+    /** A rider's deliveries still in progress: assigned and not yet delivered. */
+    public List<RiderDelivery> listActiveForRider(UUID riderId) {
+        return jdbc.sql("""
+                SELECT o.id, o.status, o.restaurant_id, r.name, r.lat, r.lng, o.drop_lat, o.drop_lng, o.created_at
+                FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+                WHERE o.rider_id = :riderId AND o.status IN ('READY', 'PICKED_UP')
+                ORDER BY o.created_at""")
+                .param("riderId", riderId)
+                .query((rs, rowNum) -> new RiderDelivery(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("status"),
+                        rs.getObject("restaurant_id", UUID.class),
+                        rs.getString("name"),
+                        rs.getDouble("lat"),
+                        rs.getDouble("lng"),
+                        rs.getDouble("drop_lat"),
+                        rs.getDouble("drop_lng"),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
     public List<ItemRow> findItems(UUID orderId) {
         return jdbc.sql("""
                 SELECT item_name, unit_price_cents, quantity FROM order_items

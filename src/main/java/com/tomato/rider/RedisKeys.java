@@ -29,6 +29,11 @@ public final class RedisKeys {
     /** HASH: order id -> how many times dispatch found no rider (for back-off). */
     public static final String DISPATCH_ATTEMPTS = "dispatch:attempts";
 
+    /** SET of a rider's active order ids, for sending their pings to the right trackers. Rebuildable from Postgres. */
+    public static String riderOrders(UUID riderId) {
+        return "rider:" + riderId + ":orders";
+    }
+
     /** Last known position, kept after the rider leaves riders:geo, so tracking can still show it. */
     public static String riderLastPos(UUID riderId) {
         return "rider:" + riderId + ":last_pos";

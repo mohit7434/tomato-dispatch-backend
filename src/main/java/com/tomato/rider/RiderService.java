@@ -82,6 +82,18 @@ public class RiderService {
                 .optional();
     }
 
+    /**
+     * Takes one delivery slot, only if the rider is online and has room.
+     * Backed by CHECK (active <= capacity), so even a bug here can't overfill a rider.
+     */
+    public boolean takeSlot(UUID id) {
+        return jdbc.sql("""
+                UPDATE riders SET active = active + 1
+                WHERE id = :id AND status = 'AVAILABLE' AND active + 1 <= capacity""")
+                .param("id", id)
+                .update() == 1;
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)

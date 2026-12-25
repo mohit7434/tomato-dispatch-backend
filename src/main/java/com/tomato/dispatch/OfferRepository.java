@@ -61,6 +61,63 @@ public class OfferRepository {
         return new CreatedOffer(id, expiresAt);
     }
 
+    public record OfferRef(UUID id, UUID orderId, UUID riderId) {
+    }
+
+    /** What accept/decline need, read while holding the offer lock. expired uses the database clock. */
+    public record LockedOffer(String status, UUID riderId, boolean expired) {
+    }
+
+    public record ActiveOffer(UUID offerId, UUID orderId) {
+    }
+
+    public Optional<OfferRef> findRef(UUID offerId) {
+        return jdbc.sql("SELECT id, order_id, rider_id FROM offers WHERE id = :id")
+                .param("id", offerId)
+                .query((rs, rowNum) -> new OfferRef(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("order_id", UUID.class),
+                        rs.getObject("rider_id", UUID.class)))
+                .optional();
+    }
+
+    /** Locks the offer. Call only after the order row is locked. */
+    public Optional<LockedOffer> lockForDecision(UUID offerId) {
+        return jdbc.sql("SELECT status, rider_id, (expires_at <= now()) AS expired FROM offers WHERE id = :id FOR UPDATE")
+                .param("id", offerId)
+                .query((rs, rowNum) -> new LockedOffer(
+                        rs.getString("status"),
+                        rs.getObject("rider_id", UUID.class),
+                        rs.getBoolean("expired")))
+                .optional();
+    }
+
+    /** PDF test hook: the rider's offers that can still be accepted. */
+    public List<ActiveOffer> listActiveForRider(UUID riderId) {
+        return jdbc.sql("""
+                SELECT id, order_id FROM offers
+                WHERE rider_id = :riderId AND status = 'PENDING' AND expires_at > now()
+                ORDER BY created_at""")
+                .param("riderId", riderId)
+                .query((rs, rowNum) -> new ActiveOffer(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("order_id", UUID.class)))
+                .list();
+    }
+
+    /** PENDING and not yet expired -> ACCEPTED. The unique index allows one ACCEPTED offer per order. */
+    public boolean acceptIfOpen(UUID offerId) {
+        return jdbc.sql("UPDATE offers SET status = 'ACCEPTED' WHERE id = :id AND status = 'PENDING' AND expires_at > now()")
+                .param("id", offerId)
+                .update() == 1;
+    }
+
+    public boolean declineIfPending(UUID offerId) {
+        return jdbc.sql("UPDATE offers SET status = 'DECLINED' WHERE id = :id AND status = 'PENDING'")
+                .param("id", offerId)
+                .update() == 1;
+    }
+
     /** Locks one offer row. Call only after the order row is locked. */
     public Optional<String> lockStatus(UUID offerId) {
         return jdbc.sql("SELECT status FROM offers WHERE id = :id FOR UPDATE")
