@@ -53,6 +53,10 @@ tomato:
     reconcile-ms: 10000
     # A READY order must be untouched this long before the reconciler re-queues it.
     reconcile-grace-seconds: 5
+  eta:
+    # Straight-line distance x road-factor, at this average city speed (brief: 20 km/h).
+    speed-kmh: 20
+    road-factor: 1.3
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
