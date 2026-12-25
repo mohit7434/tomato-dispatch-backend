@@ -1,5 +1,6 @@
 package com.tomato.rider;
 
+import com.tomato.common.error.ApiException;
 import com.tomato.dispatch.OfferRepository;
 import com.tomato.dispatch.OfferRepository.PendingOffer;
 import com.tomato.order.OrderRepository;
@@ -7,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -126,9 +128,42 @@ public class RiderPresenceService {
             return;
         }
 
+        expirePendingOffers(riderId);
+    }
+
+    /**
+     * POST /api/riders/me/offline: the rider ends their shift on purpose.
+     * Refused with 409 while they still carry orders. Going offline means the app stops pinging;
+     * a later ping brings the rider back online.
+     */
+    public void goOfflineVoluntarily(UUID riderId) {
+        Rider rider = riders.findById(riderId).orElseThrow(RiderPresenceService::riderNotFound);
+        if (rider.active() > 0) {
+            throw hasActiveOrders();
+        }
+
+        // Redis first, then Postgres: if a ping lands in between, Postgres ends OFFLINE with a fresh
+        // heartbeat, and that ping's successor brings the rider back online (self-healing).
+        redis.opsForZSet().remove(RedisKeys.RIDERS_HEARTBEAT, riderId.toString());
+        redis.opsForZSet().remove(RedisKeys.RIDERS_GEO, riderId.toString());
+
+        tx.executeWithoutResult(status -> {
+            Rider locked = riders.lockById(riderId).orElseThrow(RiderPresenceService::riderNotFound);
+            if (locked.active() > 0) {
+                // An offer was accepted at the same moment. The rider still delivers it; their
+                // next ping puts them back in Redis.
+                throw hasActiveOrders();
+            }
+            riders.markOfflineIfAvailable(riderId);
+        });
+
+        expirePendingOffers(riderId);
+    }
+
+    /** Reads open offers unlocked, then expires each one locking order -> offer. */
+    private void expirePendingOffers(UUID riderId) {
         for (PendingOffer offer : offers.findPendingByRider(riderId)) {
             tx.executeWithoutResult(status -> {
-                // Lock order: order row first, then the offer row.
                 orders.lockOrder(offer.orderId());
                 offers.lockStatus(offer.id());
                 offers.expireIfPending(offer.id());
@@ -136,5 +171,14 @@ public class RiderPresenceService {
             // Step 6 sends the order back to the dispatch queue here; until then the
             // step 6.3 reconciler picks up READY orders with no open offer.
         }
+    }
+
+    private static ApiException riderNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "RIDER_NOT_FOUND", "Rider not found");
+    }
+
+    private static ApiException hasActiveOrders() {
+        return new ApiException(HttpStatus.CONFLICT, "RIDER_HAS_ACTIVE_ORDERS",
+                "Finish your active deliveries before going offline");
     }
 }

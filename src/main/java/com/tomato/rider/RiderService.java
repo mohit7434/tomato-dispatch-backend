@@ -52,6 +52,36 @@ public class RiderService {
                 .update() == 1;
     }
 
+    public record RiderProfile(UUID id, String email, String status, int capacity, int active) {
+    }
+
+    public Optional<RiderProfile> findProfile(UUID id) {
+        return jdbc.sql("""
+                SELECT r.id, u.email, r.status, r.capacity, r.active
+                FROM riders r JOIN users u ON u.id = r.id
+                WHERE r.id = :id""")
+                .param("id", id)
+                .query((rs, rowNum) -> new RiderProfile(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("email"),
+                        rs.getString("status"),
+                        rs.getInt("capacity"),
+                        rs.getInt("active")))
+                .optional();
+    }
+
+    /** Locks the rider row. Take it after any order and offer locks the caller holds. */
+    public Optional<Rider> lockById(UUID id) {
+        return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query((rs, rowNum) -> new Rider(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("status"),
+                        rs.getInt("capacity"),
+                        rs.getInt("active")))
+                .optional();
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)
