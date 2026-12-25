@@ -29,6 +29,11 @@ tomato:
     refresh-ttl: 7d
   eval:
     enabled: ${EVAL_ENABLED:false}
+  riders:
+    # A rider with no ping for this long goes offline (PDF: 60 seconds).
+    offline-after-ms: ${RIDER_OFFLINE_AFTER_MS:60000}
+    # How often the offline sweeper runs.
+    sweep-interval-ms: ${RIDER_SWEEP_INTERVAL_MS:5000}
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

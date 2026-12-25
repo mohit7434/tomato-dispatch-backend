@@ -45,6 +45,13 @@ public class RiderService {
                 .update() == 1;
     }
 
+    /** AVAILABLE -> OFFLINE only. Returns true if this call took the rider offline. */
+    public boolean markOfflineIfAvailable(UUID id) {
+        return jdbc.sql("UPDATE riders SET status = 'OFFLINE' WHERE id = :id AND status = 'AVAILABLE'")
+                .param("id", id)
+                .update() == 1;
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)
