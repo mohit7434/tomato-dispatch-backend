@@ -118,6 +118,45 @@ public class OfferRepository {
                 .update() == 1;
     }
 
+    /** An open offer and its deadline (database time), for the timeout sweeper. */
+    public record OpenOffer(UUID id, UUID orderId, UUID riderId, OffsetDateTime expiresAt) {
+    }
+
+    public Optional<OpenOffer> findOpen(UUID offerId) {
+        return jdbc.sql("SELECT id, order_id, rider_id, expires_at FROM offers WHERE id = :id AND status = 'PENDING'")
+                .param("id", offerId)
+                .query((rs, rowNum) -> new OpenOffer(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("order_id", UUID.class),
+                        rs.getObject("rider_id", UUID.class),
+                        rs.getObject("expires_at", OffsetDateTime.class)))
+                .optional();
+    }
+
+    /** Open offers past their deadline: catches offers whose Redis timer was lost. */
+    public List<OpenOffer> findOverdue(int limit) {
+        return jdbc.sql("""
+                SELECT id, order_id, rider_id, expires_at FROM offers
+                WHERE status = 'PENDING' AND expires_at <= now()
+                ORDER BY expires_at LIMIT :limit""")
+                .param("limit", limit)
+                .query((rs, rowNum) -> new OpenOffer(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("order_id", UUID.class),
+                        rs.getObject("rider_id", UUID.class),
+                        rs.getObject("expires_at", OffsetDateTime.class)))
+                .list();
+    }
+
+    /** PENDING -> EXPIRED only once the deadline has passed by the database clock. */
+    public boolean expireIfDue(UUID offerId) {
+        return jdbc.sql("""
+                UPDATE offers SET status = 'EXPIRED'
+                WHERE id = :id AND status = 'PENDING' AND expires_at <= now()""")
+                .param("id", offerId)
+                .update() == 1;
+    }
+
     /** Locks one offer row. Call only after the order row is locked. */
     public Optional<String> lockStatus(UUID offerId) {
         return jdbc.sql("SELECT status FROM offers WHERE id = :id FOR UPDATE")

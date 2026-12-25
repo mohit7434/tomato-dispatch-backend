@@ -46,6 +46,13 @@ tomato:
     # When no rider is free: wait base * attempts, capped at max.
     retry-base-ms: 5000
     retry-max-ms: 30000
+    # How often to check 30-second offer timers and due retries.
+    timeout-sweep-ms: 1000
+    retry-sweep-ms: 1000
+    # Safety net: expire overdue offers and re-queue stuck READY orders.
+    reconcile-ms: 10000
+    # A READY order must be untouched this long before the reconciler re-queues it.
+    reconcile-grace-seconds: 5
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

@@ -194,6 +194,24 @@ public class OrderRepository {
                 .list();
     }
 
+    /**
+     * READY orders with no rider and no open offer, untouched for at least graceSeconds:
+     * their dispatch job was lost or every try failed. Uses idx_orders_ready_unassigned.
+     */
+    public List<UUID> findStuckReady(int graceSeconds, int limit) {
+        return jdbc.sql("""
+                SELECT o.id FROM orders o
+                WHERE o.status = 'READY' AND o.rider_id IS NULL
+                  AND o.updated_at < now() - make_interval(secs => :grace)
+                  AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.order_id = o.id AND f.status = 'PENDING')
+                ORDER BY o.created_at
+                LIMIT :limit""")
+                .param("grace", graceSeconds)
+                .param("limit", limit)
+                .query(UUID.class)
+                .list();
+    }
+
     /** Sets the rider only if the order is still READY and unassigned. */
     public boolean assignRider(UUID orderId, UUID riderId, Instant at) {
         return jdbc.sql("""
