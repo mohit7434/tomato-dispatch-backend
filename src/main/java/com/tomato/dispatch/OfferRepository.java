@@ -3,11 +3,12 @@ package com.tomato.dispatch;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Offer rows. Dispatch (step 6) adds creation and acceptance; this holds what the sweepers need. */
+/** Offer rows. Postgres constraints (V1, V5) are what make offers race-safe. */
 @Repository
 public class OfferRepository {
 
@@ -20,6 +21,9 @@ public class OfferRepository {
     public record PendingOffer(UUID id, UUID orderId) {
     }
 
+    public record CreatedOffer(UUID id, OffsetDateTime expiresAt) {
+    }
+
     /** Unlocked read. Callers then lock order -> offer in that order. */
     public List<PendingOffer> findPendingByRider(UUID riderId) {
         return jdbc.sql("SELECT id, order_id FROM offers WHERE rider_id = :riderId AND status = 'PENDING'")
@@ -28,6 +32,33 @@ public class OfferRepository {
                         rs.getObject("id", UUID.class),
                         rs.getObject("order_id", UUID.class)))
                 .list();
+    }
+
+    public boolean hasPending(UUID orderId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM offers WHERE order_id = :orderId AND status = 'PENDING')")
+                .param("orderId", orderId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Inserts a PENDING offer that expires ttlSeconds from now, by the database clock.
+     * Throws DuplicateKeyException if the order already has an open offer, the rider already has one,
+     * or this rider was offered this order before.
+     */
+    public CreatedOffer insertPending(UUID orderId, UUID riderId, int ttlSeconds) {
+        UUID id = UUID.randomUUID();
+        OffsetDateTime expiresAt = jdbc.sql("""
+                INSERT INTO offers (id, order_id, rider_id, status, expires_at)
+                VALUES (:id, :orderId, :riderId, 'PENDING', now() + make_interval(secs => :ttl))
+                RETURNING expires_at""")
+                .param("id", id)
+                .param("orderId", orderId)
+                .param("riderId", riderId)
+                .param("ttl", ttlSeconds)
+                .query(OffsetDateTime.class)
+                .single();
+        return new CreatedOffer(id, expiresAt);
     }
 
     /** Locks one offer row. Call only after the order row is locked. */

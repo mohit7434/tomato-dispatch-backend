@@ -14,6 +14,21 @@ public final class RedisKeys {
     /** ZSET: rider id -> last ping time (epoch millis). Absent = offline. Also written by the eval hook. */
     public static final String RIDERS_HEARTBEAT = "riders:heartbeat";
 
+    /** Redis Stream of dispatch jobs, one entry per "find a rider for this order". */
+    public static final String DISPATCH_QUEUE = "dispatch:queue";
+
+    /** Consumer group reading DISPATCH_QUEUE. */
+    public static final String DISPATCH_GROUP = "dispatchers";
+
+    /** ZSET: offer id -> expiry time (epoch millis). The 30-second timers. */
+    public static final String OFFER_TIMEOUTS = "dispatch:offer-timeouts";
+
+    /** ZSET: order id -> when to try again (epoch millis), for orders with no rider free. */
+    public static final String DISPATCH_RETRY = "dispatch:retry";
+
+    /** HASH: order id -> how many times dispatch found no rider (for back-off). */
+    public static final String DISPATCH_ATTEMPTS = "dispatch:attempts";
+
     /** Last known position, kept after the rider leaves riders:geo, so tracking can still show it. */
     public static String riderLastPos(UUID riderId) {
         return "rider:" + riderId + ":last_pos";

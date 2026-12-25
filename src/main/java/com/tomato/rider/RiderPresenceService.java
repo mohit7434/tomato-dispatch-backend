@@ -1,6 +1,7 @@
 package com.tomato.rider;
 
 import com.tomato.common.error.ApiException;
+import com.tomato.dispatch.DispatchQueue;
 import com.tomato.dispatch.OfferRepository;
 import com.tomato.dispatch.OfferRepository.PendingOffer;
 import com.tomato.order.OrderRepository;
@@ -55,17 +56,19 @@ public class RiderPresenceService {
     private final RiderService riders;
     private final OfferRepository offers;
     private final OrderRepository orders;
+    private final DispatchQueue dispatchQueue;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final long offlineAfterMs;
 
     public RiderPresenceService(StringRedisTemplate redis, RiderService riders, OfferRepository offers,
-                                OrderRepository orders, TransactionTemplate tx, Clock clock,
+                                OrderRepository orders, DispatchQueue dispatchQueue, TransactionTemplate tx, Clock clock,
                                 @Value("${tomato.riders.offline-after-ms:60000}") long offlineAfterMs) {
         this.redis = redis;
         this.riders = riders;
         this.offers = offers;
         this.orders = orders;
+        this.dispatchQueue = dispatchQueue;
         this.tx = tx;
         this.clock = clock;
         this.offlineAfterMs = offlineAfterMs;
@@ -166,10 +169,11 @@ public class RiderPresenceService {
             tx.executeWithoutResult(status -> {
                 orders.lockOrder(offer.orderId());
                 offers.lockStatus(offer.id());
-                offers.expireIfPending(offer.id());
+                if (offers.expireIfPending(offer.id())) {
+                    // The order moves on to the next rider, once this commits.
+                    dispatchQueue.enqueueAfterCommit(offer.orderId());
+                }
             });
-            // Step 6 sends the order back to the dispatch queue here; until then the
-            // step 6.3 reconciler picks up READY orders with no open offer.
         }
     }
 

@@ -39,6 +39,13 @@ tomato:
     radii-km: 3,5,8
     # How many nearby riders to check per radius.
     candidates-per-radius: 50
+    # Seconds a rider has to accept an offer (PDF: 30).
+    offer-ttl-seconds: 30
+    # Background consumers reading dispatch:queue in this app instance.
+    workers: 2
+    # When no rider is free: wait base * attempts, capped at max.
+    retry-base-ms: 5000
+    retry-max-ms: 30000
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

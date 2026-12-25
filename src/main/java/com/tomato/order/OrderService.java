@@ -13,6 +13,7 @@ import com.tomato.order.OrderRepository.IdemRow;
 import com.tomato.order.OrderRepository.ItemRow;
 import com.tomato.order.OrderRepository.MenuItem;
 import com.tomato.order.OrderRepository.OrderRow;
+import com.tomato.dispatch.DispatchQueue;
 import com.tomato.payment.RefundService;
 import com.tomato.restaurant.Restaurant;
 import com.tomato.restaurant.RestaurantService;
@@ -40,14 +41,17 @@ public class OrderService {
     private final CustomerAddressService addresses;
     private final TransactionTemplate tx;
     private final RefundService refunds;
+    private final DispatchQueue dispatchQueue;
 
     public OrderService(OrderRepository orders, RestaurantService restaurants,
-                        CustomerAddressService addresses, TransactionTemplate tx, RefundService refunds) {
+                        CustomerAddressService addresses, TransactionTemplate tx, RefundService refunds,
+                        DispatchQueue dispatchQueue) {
         this.orders = orders;
         this.restaurants = restaurants;
         this.addresses = addresses;
         this.tx = tx;
         this.refunds = refunds;
+        this.dispatchQueue = dispatchQueue;
     }
 
     /** Creates an order once per Idempotency-Key. A retry with the same body returns the same order. */
@@ -136,6 +140,11 @@ public class OrderService {
         }
         orders.insertAudit(orderId, from.name(), to.name(), action.auditAction(),
                 callerId, role.name(), reason, now);
+
+        // Food is ready: ask the background worker to find a rider, once this commits.
+        if (to == OrderStatus.READY) {
+            dispatchQueue.enqueueAfterCommit(orderId);
+        }
 
         // A cancelled or rejected order gives back any money already taken, in the same transaction.
         if (to == OrderStatus.CANCELLED) {
