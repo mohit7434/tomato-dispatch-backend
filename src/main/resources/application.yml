@@ -34,6 +34,11 @@ tomato:
     offline-after-ms: ${RIDER_OFFLINE_AFTER_MS:60000}
     # How often the offline sweeper runs.
     sweep-interval-ms: ${RIDER_SWEEP_INTERVAL_MS:5000}
+  dispatch:
+    # Search radii around the restaurant, smallest first.
+    radii-km: 3,5,8
+    # How many nearby riders to check per radius.
+    candidates-per-radius: 50
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
