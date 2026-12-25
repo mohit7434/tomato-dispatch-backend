@@ -91,10 +91,27 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/orders/*/status")
                         .hasAnyRole("CUSTOMER", "RESTAURANT", "RIDER", "ADMIN")
 
-                    // Riders
-                    .requestMatchers(HttpMethod.PUT, "/api/riders/*/location").hasRole("RIDER")
-                    .requestMatchers(HttpMethod.POST, "/api/riders/offers/*/accept", "/api/riders/offers/*/decline")
-                        .hasRole("RIDER")
+                    // Riders. /me rules come first so "me" is never treated as a rider id.
+                    // For /{id} routes the service also checks that {id} is the caller.
+                    .requestMatchers(HttpMethod.GET, "/api/riders/me", "/api/riders/me/orders").hasRole("RIDER")
+                    .requestMatchers(HttpMethod.POST, "/api/riders/me/offline").hasRole("RIDER")
+                    .requestMatchers(HttpMethod.POST, "/api/riders/*/location").hasRole("RIDER")
+                    .requestMatchers(HttpMethod.POST, "/api/riders/*/offers/*/accept",
+                            "/api/riders/*/offers/*/decline").hasRole("RIDER")
+                    // Reading offers: the rider themself, or an admin.
+                    .requestMatchers(HttpMethod.GET, "/api/riders/*/offers").hasAnyRole("RIDER", "ADMIN")
+
+                    // Restaurant self-service. These /me rules must come before the browsing rule,
+                    // because /api/restaurants/*/menu would also match /api/restaurants/me/menu.
+                    .requestMatchers(HttpMethod.GET, "/api/restaurants/me", "/api/restaurants/me/menu",
+                            "/api/restaurants/me/orders").hasRole("RESTAURANT")
+                    .requestMatchers(HttpMethod.PUT, "/api/restaurants/me/open", "/api/restaurants/me/menu/*")
+                        .hasRole("RESTAURANT")
+                    .requestMatchers(HttpMethod.POST, "/api/restaurants/me/menu").hasRole("RESTAURANT")
+                    .requestMatchers(HttpMethod.DELETE, "/api/restaurants/me/menu/*").hasRole("RESTAURANT")
+                    // Browsing: any logged-in role
+                    .requestMatchers(HttpMethod.GET, "/api/restaurants", "/api/restaurants/*/menu")
+                        .hasAnyRole("CUSTOMER", "RESTAURANT", "RIDER", "ADMIN")
 
                     // Customer self-service (id comes from the JWT, never the URL)
                     .requestMatchers(HttpMethod.GET, "/api/customers/me", "/api/customers/me/orders").hasRole("CUSTOMER")

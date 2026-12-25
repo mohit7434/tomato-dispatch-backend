@@ -53,7 +53,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleBodyValidation(MethodArgumentNotValidException ex) {
         List<Map<String, String>> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> Map.of(
-                        "field", fe.getField(),
+                        "field", snakeCase(fe.getField()),
                         "message", String.valueOf(fe.getDefaultMessage())))
                 .toList();
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
@@ -63,7 +63,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleParameterValidation(ConstraintViolationException ex) {
         List<Map<String, String>> errors = ex.getConstraintViolations().stream()
                 .map(cv -> Map.of(
-                        "field", cv.getPropertyPath().toString(),
+                        "field", snakeCase(cv.getPropertyPath().toString()),
                         "message", cv.getMessage()))
                 .toList();
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
@@ -102,10 +102,15 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleMethodValidation(HandlerMethodValidationException ex) {
         List<Map<String, String>> errors = ex.getParameterValidationResults().stream()
                 .flatMap(r -> r.getResolvableErrors().stream().map(e -> Map.of(
-                        "field", String.valueOf(r.getMethodParameter().getParameterName()),
+                        "field", snakeCase(String.valueOf(r.getMethodParameter().getParameterName())),
                         "message", String.valueOf(e.getDefaultMessage()))))
                 .toList();
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
+    }
+
+    /** Error field names match the JSON the client sent: addressText -> address_text, items[0].menuItemId -> items[0].menu_item_id. */
+    static String snakeCase(String path) {
+        return path.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
     }
 
     private static ProblemDetail problem(HttpStatus status, String code, String detail, List<?> errors) {

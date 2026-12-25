@@ -11,6 +11,9 @@ spring:
       port: 6379
   jackson:
     property-naming-strategy: SNAKE_CASE
+  threads:
+    virtual:
+      enabled: true
 
 server:
   port: 8080

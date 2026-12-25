@@ -35,6 +35,16 @@ public class RiderService {
                 .update();
     }
 
+    /**
+     * OFFLINE -> AVAILABLE only. Never touches a rider who is already online, so it can't
+     * undo capacity or assignment state. Returns true if the rider just came online.
+     */
+    public boolean markOnlineIfOffline(UUID id) {
+        return jdbc.sql("UPDATE riders SET status = 'AVAILABLE' WHERE id = :id AND status = 'OFFLINE'")
+                .param("id", id)
+                .update() == 1;
+    }
+
     public Optional<Rider> findById(UUID id) {
         return jdbc.sql("SELECT id, status, capacity, active FROM riders WHERE id = :id")
                 .param("id", id)
