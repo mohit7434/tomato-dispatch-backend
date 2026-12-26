@@ -46,6 +46,14 @@ public class JwtService {
         return issue(user, TokenType.REFRESH, props.refreshTtl());
     }
 
+    /**
+     * A STREAM token: lets a browser open one order's tracking stream with ?token=.
+     * Accepted nowhere else (the main decoder only takes ACCESS tokens).
+     */
+    public String issueStreamToken(UUID userId, Role role, UUID orderId, Duration ttl) {
+        return sign(userId, role, TokenType.STREAM, ttl, orderId);
+    }
+
     public VerifiedToken verify(String token, TokenType expectedType) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);
@@ -75,14 +83,21 @@ public class JwtService {
     }
 
     private String issue(User user, TokenType type, Duration ttl) {
+        return sign(user.id(), user.role(), type, ttl, null);
+    }
+
+    private String sign(UUID subject, Role role, TokenType type, Duration ttl, UUID orderId) {
         Instant now = Instant.now();
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .subject(user.id().toString())
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
+                .subject(subject.toString())
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plus(ttl)))
-                .claim(CLAIM_ROLE, user.role().name())
-                .claim(CLAIM_TYPE, type.name())
-                .build();
+                .claim(CLAIM_ROLE, role.name())
+                .claim(CLAIM_TYPE, type.name());
+        if (orderId != null) {
+            builder.claim("order_id", orderId.toString());
+        }
+        JWTClaimsSet claims = builder.build();
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
         try {
             jwt.sign(signer);

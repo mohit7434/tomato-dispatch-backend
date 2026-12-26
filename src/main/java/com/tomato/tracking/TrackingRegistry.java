@@ -2,6 +2,7 @@ package com.tomato.tracking;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -52,6 +53,20 @@ public class TrackingRegistry {
                 unregister(event.orderId(), sink);
             }
         }
+    }
+
+    /** Every 15 s, a comment line on every open stream; dead streams are dropped. */
+    @Scheduled(fixedDelayString = "${tomato.tracking.heartbeat-ms:15000}")
+    public void heartbeatAll() {
+        byOrder.forEach((orderId, sinks) -> {
+            for (TrackingSink sink : sinks) {
+                try {
+                    sink.heartbeat();
+                } catch (IOException | RuntimeException e) {
+                    unregister(orderId, sink);
+                }
+            }
+        });
     }
 
     public int openStreams(UUID orderId) {
