@@ -96,6 +96,27 @@ class RiderCandidateServiceTest {
     }
 
     @Test
+    void surgeStartRadiusSkipsSmallerRadii() {
+        when(geo.within(anyDouble(), anyDouble(), anyDouble(), anyInt())).thenReturn(List.of());
+        service.find(order, LAT, LNG, 5);
+
+        verify(geo, never()).within(LAT, LNG, 3, 50);
+        var inOrder = org.mockito.Mockito.inOrder(geo);
+        inOrder.verify(geo).within(LAT, LNG, 5, 50);
+        inOrder.verify(geo).within(LAT, LNG, 8, 50);
+    }
+
+    @Test
+    void startRadiusBeyondTheLargestStillSearchesTheLargest() {
+        when(geo.within(LAT, LNG, 8, 50)).thenReturn(List.of(new Nearby(far, 7.4)));
+        when(eligibility.eligible(eq(order), eq(List.of(far)))).thenReturn(Set.of(far));
+
+        assertThat(service.find(order, LAT, LNG, 12)).extracting(Candidate::riderId).containsExactly(far);
+        verify(geo, never()).within(LAT, LNG, 3, 50);
+        verify(geo, never()).within(LAT, LNG, 5, 50);
+    }
+
+    @Test
     void radiiAreUsedSmallestFirstWhateverTheConfigOrder() {
         when(geo.within(anyDouble(), anyDouble(), anyDouble(), anyInt())).thenReturn(List.of());
         service.find(order, LAT, LNG);

@@ -9,6 +9,7 @@ import com.tomato.restaurant.RestaurantService;
 import com.tomato.rider.RedisKeys;
 import com.tomato.rider.Rider;
 import com.tomato.rider.RiderService;
+import com.tomato.surge.SurgeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,7 @@ public class DispatchService {
     private final RiderService riders;
     private final OfferRepository offers;
     private final RiderCandidateService candidates;
+    private final SurgeService surge;
     private final StringRedisTemplate redis;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -50,7 +52,8 @@ public class DispatchService {
     private final long retryMaxMs;
 
     public DispatchService(OrderRepository orders, RestaurantService restaurants, RiderService riders,
-                           OfferRepository offers, RiderCandidateService candidates, StringRedisTemplate redis,
+                           OfferRepository offers, RiderCandidateService candidates, SurgeService surge,
+                           StringRedisTemplate redis,
                            TransactionTemplate tx, Clock clock,
                            @Value("${tomato.dispatch.offer-ttl-seconds:30}") int offerTtlSeconds,
                            @Value("${tomato.dispatch.retry-base-ms:5000}") long retryBaseMs,
@@ -60,6 +63,7 @@ public class DispatchService {
         this.riders = riders;
         this.offers = offers;
         this.candidates = candidates;
+        this.surge = surge;
         this.redis = redis;
         this.tx = tx;
         this.clock = clock;
@@ -78,7 +82,9 @@ public class DispatchService {
             return Outcome.NOTHING_TO_DO;
         }
 
-        List<Candidate> list = candidates.find(orderId, restaurant.lat(), restaurant.lng());
+        // Surge: a busy area starts the search wider (brief bonus). Never changes the price.
+        double startKm = surge.startRadiusKm(restaurant.lat(), restaurant.lng());
+        List<Candidate> list = candidates.find(orderId, restaurant.lat(), restaurant.lng(), startKm);
         for (Candidate candidate : list) {
             switch (tryOffer(orderId, candidate.riderId())) {
                 case SENT -> {

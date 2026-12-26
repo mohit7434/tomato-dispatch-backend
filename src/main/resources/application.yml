@@ -91,6 +91,20 @@ tomato:
       timeout: 8s
       # Tool calls Gemini may make before we give up and use the rules.
       max-tool-rounds: 3
+  surge:
+    # Demand vs supply per geohash cell. A signal only: order totals never change.
+    enabled: ${SURGE_ENABLED:true}
+    interval-ms: 30000
+    # Geohash precision 5 = cells of about 5 x 5 km.
+    precision: 5
+    # A cell needs at least this many waiting orders to count as busy.
+    min-waiting-orders: 3
+    # demand / supply at or above these -> HIGH / SEVERE (no free rider at all -> SEVERE)
+    high-ratio: 1.5
+    severe-ratio: 3.0
+    # Where dispatch starts searching in a busy cell (normal: 3 km, then 5, then 8).
+    high-start-km: 5
+    severe-start-km: 8
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

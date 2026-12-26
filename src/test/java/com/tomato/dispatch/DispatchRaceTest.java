@@ -88,6 +88,8 @@ class DispatchRaceTest {
         r.add("tomato.dispatch.retry-sweep-ms", () -> 3_600_000);
         r.add("tomato.dispatch.reconcile-ms", () -> 3_600_000);
         r.add("tomato.riders.sweep-interval-ms", () -> 3_600_000);
+        // Keep dispatch radii deterministic: no surge widening during race tests.
+        r.add("tomato.surge.enabled", () -> false);
     }
 
     @Autowired JdbcClient jdbc;

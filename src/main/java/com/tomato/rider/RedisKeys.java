@@ -45,6 +45,9 @@ public final class RedisKeys {
     /** Pattern each app instance subscribes to, to receive every order's tracking events. */
     public static final String TRACKING_PATTERN = "tracking:order:*";
 
+    /** HASH: geohash cell -> "LEVEL|demand|supply|computedAtMillis", replaced every 30 s, expires on its own. */
+    public static final String SURGE_CELLS = "surge:cells";
+
     /** Last known position, kept after the rider leaves riders:geo, so tracking can still show it. */
     public static String riderLastPos(UUID riderId) {
         return "rider:" + riderId + ":last_pos";

@@ -39,7 +39,20 @@ public class RiderCandidateService {
      * Empty if nobody eligible is within the largest radius.
      */
     public List<Candidate> find(UUID orderId, double pickupLat, double pickupLng) {
+        return find(orderId, pickupLat, pickupLng, 0);
+    }
+
+    /**
+     * Same, but radii smaller than startRadiusKm are skipped (surge: a busy area starts wider).
+     * If startRadiusKm is above every configured radius, only the largest is searched.
+     */
+    public List<Candidate> find(UUID orderId, double pickupLat, double pickupLng, double startRadiusKm) {
+        double largest = radiiKm[radiiKm.length - 1];
+        double start = Math.min(startRadiusKm, largest);
         for (double radius : radiiKm) {
+            if (radius < start) {
+                continue;
+            }
             List<Nearby> nearby = geo.within(pickupLat, pickupLng, radius, perRadiusLimit);
             if (nearby.isEmpty()) {
                 continue;
