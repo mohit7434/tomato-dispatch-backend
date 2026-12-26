@@ -64,6 +64,8 @@ tomato:
     stream-timeout-ms: 1800000
     # Lifetime of a ?token= stream token (POST /api/orders/{id}/track-token).
     stream-token-ttl-seconds: 60
+    # Send an "eta" event only when the ETA moved by at least this much (pings come every 5 s).
+    eta-min-change-seconds: 30
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

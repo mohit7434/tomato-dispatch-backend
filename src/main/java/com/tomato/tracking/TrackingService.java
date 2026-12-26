@@ -5,6 +5,7 @@ import com.tomato.rider.RedisKeys;
 import com.tomato.tracking.OrderTrackingRepository.OrderContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -34,14 +35,17 @@ public class TrackingService {
     private final EtaCalculator eta;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final long etaMinChangeSeconds;
 
     public TrackingService(OrderTrackingRepository orders, StringRedisTemplate redis, EtaCalculator eta,
-                           ObjectMapper mapper, Clock clock) {
+                           ObjectMapper mapper, Clock clock,
+                           @Value("${tomato.tracking.eta-min-change-seconds:30}") long etaMinChangeSeconds) {
         this.orders = orders;
         this.redis = redis;
         this.eta = eta;
         this.mapper = mapper;
         this.clock = clock;
+        this.etaMinChangeSeconds = etaMinChangeSeconds;
     }
 
     // ---------------- building events ----------------
@@ -112,7 +116,11 @@ public class TrackingService {
 
     public void publishStatus(UUID orderId) {
         try {
-            currentState(orderId, TrackingEvent.STATUS).ifPresent(this::publish);
+            currentState(orderId, TrackingEvent.STATUS).ifPresent(event -> {
+                publish(event);
+                // A status event carries the ETA too, so it becomes the new baseline for the throttle.
+                rememberEta(event);
+            });
         } catch (RuntimeException e) {
             log.warn("Could not publish status for order {}", orderId, e);
         }
@@ -127,11 +135,38 @@ public class TrackingService {
             }
             Instant at = Instant.ofEpochMilli(atMillis);
             for (String orderId : active) {
-                publish(new TrackingEvent(TrackingEvent.LOCATION, UUID.fromString(orderId), null, riderId,
+                UUID id = UUID.fromString(orderId);
+                publish(new TrackingEvent(TrackingEvent.LOCATION, id, null, riderId,
                         lat, lng, at, null, null, false, at));
+                publishEtaIfChanged(id);
             }
         } catch (RuntimeException e) {
             log.debug("Could not publish location for rider {}", riderId, e);
+        }
+    }
+
+    /** Recomputes the ETA after the rider moved and sends an "eta" event only if it changed enough. */
+    private void publishEtaIfChanged(UUID orderId) {
+        currentState(orderId, TrackingEvent.ETA).ifPresent(event -> {
+            if (event.terminal()) {
+                return; // the status event already closed the stream
+            }
+            Object raw = redis.opsForHash().get(RedisKeys.TRACKING_LAST_ETA, orderId.toString());
+            Long last = raw == null ? null : Long.valueOf(raw.toString());
+            if (EtaThrottle.shouldSend(last, event.etaSeconds(), etaMinChangeSeconds)) {
+                publish(event);
+                rememberEta(event);
+            }
+        });
+    }
+
+    /** Keeps the last ETA sent per order; forgotten once the order is finished. */
+    private void rememberEta(TrackingEvent event) {
+        String key = event.orderId().toString();
+        if (event.terminal() || event.etaSeconds() == null) {
+            redis.opsForHash().delete(RedisKeys.TRACKING_LAST_ETA, key);
+        } else {
+            redis.opsForHash().put(RedisKeys.TRACKING_LAST_ETA, key, event.etaSeconds().toString());
         }
     }
 

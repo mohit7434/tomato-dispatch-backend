@@ -39,6 +39,9 @@ public final class RedisKeys {
         return "tracking:order:" + orderId;
     }
 
+    /** HASH: order id -> last ETA (seconds) sent to that order's customers, for the ETA throttle. */
+    public static final String TRACKING_LAST_ETA = "tracking:last_eta";
+
     /** Pattern each app instance subscribes to, to receive every order's tracking events. */
     public static final String TRACKING_PATTERN = "tracking:order:*";
 
