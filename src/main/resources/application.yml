@@ -66,6 +66,22 @@ tomato:
     stream-token-ttl-seconds: 60
     # Send an "eta" event only when the ETA moved by at least this much (pings come every 5 s).
     eta-min-change-seconds: 30
+  support:
+    # How often active orders are checked for delays (results in delay_reports).
+    delay-scan-ms: 60000
+    delay:
+      # PLACED and still unpaid after this long -> PAYMENT_PENDING
+      payment-pending-minutes: 10
+      # Paid but the restaurant hasn't accepted after this long -> RESTAURANT_SLOW_TO_ACCEPT
+      accept-minutes: 5
+      # ACCEPTED longer than prep_minutes + this -> PREP_OVERRUN
+      prep-grace-minutes: 5
+      # READY with no rider for this long -> NO_RIDER
+      no-rider-minutes: 5
+      # Rider assigned but no pickup after this long -> RIDER_SLOW_TO_PICKUP
+      pickup-minutes: 15
+      # PICKED_UP for longer than expected travel x this -> IN_TRANSIT_DELAY
+      transit-factor: 1.5
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

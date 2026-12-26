@@ -88,7 +88,7 @@ public class EtaCalculator {
     }
 
     /** Road travel time: straight-line distance x road factor, at the city speed. */
-    double travelSeconds(GeoPoint from, GeoPoint to) {
+    public double travelSeconds(GeoPoint from, GeoPoint to) {
         return haversineKm(from, to) * roadFactor / speedKmh * 3600.0;
     }
 
