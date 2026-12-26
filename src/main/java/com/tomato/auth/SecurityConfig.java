@@ -186,8 +186,8 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/payments/*", "/api/payments/*/status",
                             "/api/payments/order/*").hasAnyRole("CUSTOMER", "RESTAURANT", "ADMIN")
 
-                    // Support (service scopes data to the caller)
-                    .requestMatchers(HttpMethod.POST, "/api/support/ask").authenticated()
+                    // Support: customers about their own orders, admins about any (service checks ownership)
+                    .requestMatchers(HttpMethod.POST, "/api/support/ask").hasAnyRole("CUSTOMER", "ADMIN")
 
                     .anyRequest().denyAll();
             })

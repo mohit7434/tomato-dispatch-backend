@@ -82,6 +82,15 @@ tomato:
       pickup-minutes: 15
       # PICKED_UP for longer than expected travel x this -> IN_TRANSIT_DELAY
       transit-factor: 1.5
+    gemini:
+      # Blank = AI off: every answer comes from the rule-based templates.
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      # Per Gemini call; on timeout the rule-based answer is used.
+      timeout: 8s
+      # Tool calls Gemini may make before we give up and use the rules.
+      max-tool-rounds: 3
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
