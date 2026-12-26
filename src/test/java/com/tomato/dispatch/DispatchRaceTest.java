@@ -90,6 +90,8 @@ class DispatchRaceTest {
         r.add("tomato.riders.sweep-interval-ms", () -> 3_600_000);
         // Keep dispatch radii deterministic: no surge widening during race tests.
         r.add("tomato.surge.enabled", () -> false);
+        // Tests drive services directly; keep the HTTP rate limiter out of the way.
+        r.add("tomato.rate-limit.enabled", () -> false);
     }
 
     @Autowired JdbcClient jdbc;

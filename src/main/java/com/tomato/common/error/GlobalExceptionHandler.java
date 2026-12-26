@@ -4,8 +4,11 @@ import com.tomato.order.IllegalOrderTransitionException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.tomato.ratelimit.RateLimitedException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -43,6 +46,14 @@ public class GlobalExceptionHandler {
     /** A tracking client disconnected mid-stream. Nothing to send and nothing to log. */
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void clientGone(AsyncRequestNotUsableException ex) {
+    }
+
+    /** 429 in the standard shape, plus Retry-After so clients know when to try again. */
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<ProblemDetail> handleRateLimited(RateLimitedException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+                .body(problem(HttpStatus.TOO_MANY_REQUESTS, ex.code(), ex.getMessage(), List.of()));
     }
 
     @ExceptionHandler(ApiException.class)

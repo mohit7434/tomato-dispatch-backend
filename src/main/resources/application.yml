@@ -105,6 +105,17 @@ tomato:
     # Where dispatch starts searching in a busy cell (normal: 3 km, then 5, then 8).
     high-start-km: 5
     severe-start-km: 8
+  rate-limit:
+    # Token buckets in Redis, shared by every app instance. Each limit = burst size = refill per minute.
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # Only behind a proxy you trust: count the first X-Forwarded-For address as the client IP.
+    trust-forwarded-for: ${RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MIN:10}          # login/register/refresh, per IP
+    orders-per-minute: ${RATE_LIMIT_ORDERS_PER_MIN:20}      # POST /api/orders, per customer
+    location-per-minute: ${RATE_LIMIT_LOCATION_PER_MIN:30}  # rider pings, per rider (normal is 12)
+    support-per-minute: ${RATE_LIMIT_SUPPORT_PER_MIN:10}    # POST /api/support/ask, per user
+    track-per-minute: ${RATE_LIMIT_TRACK_PER_MIN:20}        # opening /track streams, per user
+    general-per-minute: ${RATE_LIMIT_GENERAL_PER_MIN:300}   # every other /api route, per user
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
