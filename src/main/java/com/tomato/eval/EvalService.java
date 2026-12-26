@@ -14,6 +14,8 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -59,24 +61,26 @@ public class EvalService {
     public ActorsResponse seed(ActorsRequest req) {
         int capacity = req.riderCapacity() == null ? 2 : req.riderCapacity();
         Location near = req.near();
+        String label = req.label() == null || req.label().isBlank() ? null : req.label().toLowerCase();
 
         List<RiderActor> riderActors = new ArrayList<>();
         for (int i = 0; i < req.riders(); i++) {
-            User user = newUser("rider", Role.RIDER);
+            User user = newUser(label, "rider", Role.RIDER);
             riders.create(user.id(), capacity);
             riderActors.add(new RiderActor(user.id(), jwt.issueAccessToken(user), capacity));
         }
 
         List<Actor> restaurantActors = new ArrayList<>();
         for (int i = 0; i < req.restaurants(); i++) {
-            User user = newUser("restaurant", Role.RESTAURANT);
-            restaurants.create(user.id(), "Eval Restaurant " + (i + 1), near.lat(), near.lng(), true);
+            User user = newUser(label, "restaurant", Role.RESTAURANT);
+            String name = (label == null ? "Eval" : label) + " Restaurant " + (i + 1);
+            restaurants.create(user.id(), name, near.lat(), near.lng(), true);
             restaurantActors.add(new Actor(user.id(), jwt.issueAccessToken(user)));
         }
 
         List<Actor> customerActors = new ArrayList<>();
         for (int i = 0; i < req.customers(); i++) {
-            User user = newUser("customer", Role.CUSTOMER);
+            User user = newUser(label, "customer", Role.CUSTOMER);
             customers.create(user.id(), "Eval address " + (i + 1), near.lat(), near.lng());
             customerActors.add(new Actor(user.id(), jwt.issueAccessToken(user)));
         }
@@ -91,8 +95,9 @@ public class EvalService {
         return new ActorsResponse(riderActors, restaurantActors, customerActors);
     }
 
-    private User newUser(String kind, Role role) {
-        String email = "eval-" + kind + "-" + UUID.randomUUID() + "@tomato.local";
+    /** eval-[label-]kind-uuid@tomato.local, so one run's accounts can be found later (e.g. the simulator's). */
+    private User newUser(String label, String kind, Role role) {
+        String email = "eval-" + (label == null ? "" : label + "-") + kind + "-" + UUID.randomUUID() + "@tomato.local";
         String hash = encoder.encode(UUID.randomUUID().toString());
         return users.create(email, hash, role);
     }
@@ -102,7 +107,9 @@ public class EvalService {
             @Min(0) @Max(1000) int restaurants,
             @Min(0) @Max(1000) int customers,
             @NotNull @Valid Location near,
-            @JsonProperty("rider_capacity") @Min(1) @Max(10) Integer riderCapacity) {
+            @JsonProperty("rider_capacity") @Min(1) @Max(10) Integer riderCapacity,
+            // Optional and not part of the PDF hook: tags this run's accounts. Graders can leave it out.
+            @Size(max = 40) @Pattern(regexp = "^[A-Za-z0-9-]*$") String label) {
     }
 
     public record Location(
