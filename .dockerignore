@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+target
+simulator
+.env
+.env.*
+!.env.example
+*.md
+*.log
+.idea
+.vscode

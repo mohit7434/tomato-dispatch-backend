@@ -2,13 +2,16 @@ spring:
   application:
     name: tomato-dispatch-backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/tomato
-    username: tomato
-    password: tomato
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tomato}
+    username: ${DB_USERNAME:tomato}
+    password: ${DB_PASSWORD:tomato}
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
   jackson:
     property-naming-strategy: SNAKE_CASE
   threads:
@@ -16,7 +19,7 @@ spring:
       enabled: true
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 springdoc:
   swagger-ui:
