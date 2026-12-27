@@ -2,18 +2,13 @@
 ARG JAVA_VERSION=25
 
 # ---------- Stage 1: Build ----------
-FROM eclipse-temurin:${JAVA_VERSION}-jdk AS build
+FROM maven:3.9-eclipse-temurin-${JAVA_VERSION} AS build
 WORKDIR /app
 
-# Copy Maven wrapper and pom first so dependencies stay cached across source edits
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
-RUN ./mvnw -B -DskipTests dependency:go-offline
-
-# Copy source and build the fat JAR (exclude *.original)
+# Pre-installed Maven avoids ./mvnw downloading Maven from repo.maven.apache.org
+COPY pom.xml ./
 COPY src/ src/
-RUN ./mvnw -B -DskipTests package \
+RUN mvn -B -DskipTests package \
     && find target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' -exec cp {} /app/app.jar \;
 
 # ---------- Stage 2: Runtime ----------
