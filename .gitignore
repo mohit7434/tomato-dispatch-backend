@@ -10,7 +10,8 @@ target/
 .project
 .settings/
 .env
-.env.local
+.env.*
+!.env.example
 *.pem
 *.key
 *.log

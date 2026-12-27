@@ -126,7 +126,7 @@ public class SecurityConfig {
                     // Public
                     .requestMatchers("/docs", "/docs/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                     .requestMatchers("/api/auth/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                    .requestMatchers(HttpMethod.GET,"/", "/actuator/health").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                     .requestMatchers("/actuator/**").hasRole("ADMIN");
 
