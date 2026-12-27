@@ -8,8 +8,8 @@ Food-delivery order, payment, dispatch, live-tracking, and support backend built
 
 ## Live Demo
 
-- **Swagger UI (public, works in incognito):** `https://<your-service>.onrender.com/docs` *(replace after Render deploy; `/` redirects to `/docs`)*
-- **Health check:** `https://<your-service>.onrender.com/actuator/health`
+- **Swagger UI (public, works in incognito):** `https://tomato-dispatch-backend-s0xi.onrender.com/docs` *(replace after Render deploy; `/` redirects to `/docs`)*
+- **Health check:** `https://tomato-dispatch-backend-s0xi.onrender.com/actuator/health`
 - *(Free-tier note: on Render Free, the web service spins down after ~15 minutes idle and typically takes ~1 minute to wake on the first request.)*
 
 ## Local Setup
@@ -86,12 +86,12 @@ See [`.env.example`](.env.example) for the complete annotated list of all 26 var
 
 > Never commit personal credentials. Fill in sandbox-only accounts after deploying to Render, or register a fresh customer via `POST /api/auth/register`.
 
-| Role | Email | Password | How to get / use |
-| :--- | :--- | :--- | :--- |
-| **Customer (self-service)** | Register any email via `POST /api/auth/register` | Choose 8+ chars | Place orders, pay/track, ask `/api/support/ask` |
-| **Admin** | *Add sandbox email after deploy* | *Add sandbox password (or share privately)* | Onboard restaurants/riders, read `/api/admin/orders`, `/payments`, `/delay-reports`, `/surge` |
-| **Restaurant** | *Created via `POST /api/admin/restaurants`* | *Demo password set on creation* | Starts closed; open store, manage menu, accept/reject/mark ready |
-| **Rider** | *Created via `POST /api/admin/riders`* | *Demo password set on creation* | Starts offline; ping location, accept/decline offers, pickup/deliver |
+| Role | Email                                            | Password                        | How to get / use |
+| :--- |:-------------------------------------------------|:--------------------------------| :--- |
+| **Customer (self-service)** | Register any email via `POST /api/auth/register` | Choose 8+ chars                 | Place orders, pay/track, ask `/api/support/ask` |
+| **Admin** | *admin@tomato-demo.local*                                               | *+2n9'aG{£c00.<Ds*                              | Onboard restaurants/riders, read `/api/admin/orders`, `/payments`, `/delay-reports`, `/surge` |
+| **Restaurant** | *Created via `POST /api/admin/restaurants`*      | *Demo password set on creation* | Starts closed; open store, manage menu, accept/reject/mark ready |
+| **Rider** | *Created via `POST /api/admin/riders`*           | *Demo password set on creation* | Starts offline; ping location, accept/decline offers, pickup/deliver |
 
 Quick customer sign-up example:
 ```bash
@@ -123,20 +123,20 @@ curl -X POST http://localhost:8080/api/auth/register \
 ## Feature Status
 
 | Feature | Status | Verification & Notes |
-| :--- | :--- | :--- |
-| Auth & dual-chain JWT security | Done | `ACCESS` vs. `STREAM` tokens, BCrypt, equalized login `401`, RBAC + ownership checks |
-| Customers, restaurants & soft-delete menus | Done | `/me` routes matched ahead of `/*`; price snapshots in `order_items` |
-| Orders, idempotency & state machine | Done | Row-locked transitions, audit rows, `OrderStateMachineTest` (`10/10`) |
-| Payments & HMAC-SHA256 webhooks | Done | Separate `WEBHOOK_SECRET`, tolerance/replay/amount checks, `WebhookSignatureVerifierTest` (`15/15`) |
-| Rider presence, dispatch & offer races | Done | Redis Stream + Geo + single-trip pings, `DispatchRaceTest` (`6/6`), `RiderCandidateServiceTest` (`9/9`) |
-| Live tracking (SSE + ETA throttle) | Done | Redis Pub/Sub, `EtaCalculatorTest` (`12/12`), `EtaThrottleTest` (`5/5`), `TrackingRegistryTest` (`6/6`) |
-| Delay classifier & reports | Done | 60 s scan into `delay_reports` across 6 delay reasons, `DelayClassifierTest` (`12/12`) |
-| Support assistant & AI status guard | Done | Exact 4 read-only tools, Gemini via `x-goog-api-key` header, `GeminiSupportAiTest` (`10/10`), `RuleBasedAnswererTest` (`10/10`) |
-| Geohash-5 surge (signal only) | Done | 30 s scan widening start radius (`3 → 5 → 8 km`), `SurgeTest` (`8/8`) |
-| Distributed rate limiting | Done | Atomic Redis Lua token bucket (chosen over adding Bucket4j); fails open if Redis is down; `RateLimitTest` (`8/8`), `RedisTokenBucketTest` (`3/3`), plus live manual `429`/`Retry-After` checks |
-| Simulator & load verification | Done | `sim-20261227-001414`: 200 orders, 100 riders (cap 2), 195 delivered, 5 cancelled, 0 stuck, 0 double assignments, 0 over capacity, 19 timed-out offers (SQL cross-checked), 7/7 idempotent replays, 5/5 SSE streams, 0 `429`s, 0 errors |
-| Docker packaging & docs | Done | Multi-stage Java 25 `Dockerfile` (tested locally: `/actuator/health` `UP`, `/` → `/docs`), `.dockerignore`, `.env.example`, `README.md`, `ARCHITECTURE.md` |
-| Cloud deployment (live URL) | Pending | Next step: deploy Postgres + Key Value + Docker service to Render and update the Live Demo URL and sandbox test logins above |
+| :--- |:-------| :--- |
+| Auth & dual-chain JWT security | Done   | `ACCESS` vs. `STREAM` tokens, BCrypt, equalized login `401`, RBAC + ownership checks |
+| Customers, restaurants & soft-delete menus | Done   | `/me` routes matched ahead of `/*`; price snapshots in `order_items` |
+| Orders, idempotency & state machine | Done   | Row-locked transitions, audit rows, `OrderStateMachineTest` (`10/10`) |
+| Payments & HMAC-SHA256 webhooks | Done   | Separate `WEBHOOK_SECRET`, tolerance/replay/amount checks, `WebhookSignatureVerifierTest` (`15/15`) |
+| Rider presence, dispatch & offer races | Done   | Redis Stream + Geo + single-trip pings, `DispatchRaceTest` (`6/6`), `RiderCandidateServiceTest` (`9/9`) |
+| Live tracking (SSE + ETA throttle) | Done   | Redis Pub/Sub, `EtaCalculatorTest` (`12/12`), `EtaThrottleTest` (`5/5`), `TrackingRegistryTest` (`6/6`) |
+| Delay classifier & reports | Done   | 60 s scan into `delay_reports` across 6 delay reasons, `DelayClassifierTest` (`12/12`) |
+| Support assistant & AI status guard | Done   | Exact 4 read-only tools, Gemini via `x-goog-api-key` header, `GeminiSupportAiTest` (`10/10`), `RuleBasedAnswererTest` (`10/10`) |
+| Geohash-5 surge (signal only) | Done   | 30 s scan widening start radius (`3 → 5 → 8 km`), `SurgeTest` (`8/8`) |
+| Distributed rate limiting | Done   | Atomic Redis Lua token bucket (chosen over adding Bucket4j); fails open if Redis is down; `RateLimitTest` (`8/8`), `RedisTokenBucketTest` (`3/3`), plus live manual `429`/`Retry-After` checks |
+| Simulator & load verification | Done   | `sim-20261227-001414`: 200 orders, 100 riders (cap 2), 195 delivered, 5 cancelled, 0 stuck, 0 double assignments, 0 over capacity, 19 timed-out offers (SQL cross-checked), 7/7 idempotent replays, 5/5 SSE streams, 0 `429`s, 0 errors |
+| Docker packaging & docs | Done   | Multi-stage Java 25 `Dockerfile` (tested locally: `/actuator/health` `UP`, `/` → `/docs`), `.dockerignore`, `.env.example`, `README.md`, `ARCHITECTURE.md` |
+| Cloud deployment (live URL) | Done   | Next step: deploy Postgres + Key Value + Docker service to Render and update the Live Demo URL and sandbox test logins above |
 
 - **Automated tests:** `114 / 114` passing in the full suite prior to deployment packaging (`105` non-Docker unit tests verified after removing stray `src/main/resources/User.java`; run `.\mvnw.cmd clean test` with Docker Desktop running for the full Testcontainers pass).
 - **Surge note:** In `sim-20261227-001414`, surge stayed `NORMAL` because 100 riders × capacity 2 provided 200 concurrent slots; lowering rider count or capacity triggers `HIGH` / `SEVERE` cells.
